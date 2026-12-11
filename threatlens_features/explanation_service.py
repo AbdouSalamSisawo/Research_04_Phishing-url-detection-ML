@@ -368,6 +368,21 @@ def observed_characteristics(features: dict[str, float]) -> list[dict[str, str]]
 # Risk interpretation + recommendations
 # ---------------------------------------------------------------------------
 
+def _as_phrase(label: str) -> str:
+    """Feature descriptions are sentences; fold one into a list item."""
+    text = label.strip().rstrip(".")
+    return text[:1].lower() + text[1:] if text[:2] != text[:2].upper() else text
+
+
+def _probability_text(probability: float) -> str:
+    """Never round an estimate up to certainty (99.7% is not 100%)."""
+    if probability >= 0.995:
+        return "above 99%"
+    if probability < 0.005:
+        return "below 1%"
+    return f"{probability * 100:.0f}%"
+
+
 def risk_interpretation(
     classification: str,
     is_uncertain: bool,
@@ -375,36 +390,42 @@ def risk_interpretation(
     contributions: list[dict[str, Any]],
     method: str,
 ) -> str:
-    top = ", ".join(c["feature_label"] for c in contributions[:3]) or "the measured characteristics"
+    # Name the signals that pushed the score in the direction of the verdict;
+    # a factor that pulled the other way must never be presented as a driver.
+    wanted = "toward_benign" if classification == "likely_benign" else "toward_phishing"
+    drivers = [c for c in contributions if c.get("direction") == wanted][:3]
     if method == "rule_based_fallback":
         base = (
             "This assessment is based on measured URL characteristics only; "
             "the selected model does not expose per-instance feature "
             "contributions in this prototype. "
         )
+    elif drivers:
+        names = "; ".join(_as_phrase(c["feature_label"]) for c in drivers)
+        direction = "towards benign" if wanted == "toward_benign" else "towards phishing"
+        base = f"The signals that moved the score most {direction} were: {names}. "
     else:
-        base = (
-            f"The model's decision was driven mainly by {top}. "
-        )
+        base = ""
+    pct = _probability_text(probability)
     if classification == "high_risk":
         text = (
             base +
-            f"The model estimates a {probability*100:.0f}% probability that this URL matches "
-            "phishing patterns seen in its training data, which is a strong signal, "
-            "but it is an estimate - not proof of criminal intent."
+            f"The model's estimated probability that this URL matches phishing "
+            f"patterns from its training data is {pct}: a strong signal, but an "
+            "estimate, not proof of criminal intent."
         )
     elif classification == "suspicious":
         text = (
             base +
-            f"The model estimates a {probability*100:.0f}% phishing-class probability, "
-            "meaning meaningful but not conclusive phishing indicators are present."
+            f"The model's estimated phishing probability is {pct}: meaningful "
+            "but not conclusive phishing indicators are present."
         )
     else:
         text = (
             base +
-            f"The model estimates a {probability*100:.0f}% phishing-class probability, "
-            "below its decision threshold, meaning no dominant phishing signals were found "
-            "in the URL structure itself."
+            f"The model's estimated phishing probability is {pct}, below its "
+            "decision threshold: no dominant phishing signals were found in the "
+            "URL's structure."
         )
     if is_uncertain:
         text += (
@@ -474,7 +495,7 @@ def build_explanation(
             contributions.append(
                 {
                     "feature": name,
-                    "feature_label": FEATURE_DESCRIPTIONS.get(name, name),
+                    "feature_label": FEATURE_DESCRIPTIONS.get(name, name).rstrip("."),
                     "feature_value": features.get(name),
                     "contribution": round(value, 6),
                     "direction": "toward_phishing" if value > 0 else "toward_benign",
