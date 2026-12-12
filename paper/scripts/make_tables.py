@@ -210,6 +210,25 @@ def out_of_source():
           rows)
 
 
+def signin_experiment():
+    v4 = REPO / "reports" / "v4" / "tables"
+    base, new = "without augmentation (v3 data)", "with augmentation (v4)"
+    t = pd.read_csv(v4 / "t36_signin_checks.csv")
+    names = {"corpus test, phishing, sign-in vocabulary": "Corpus phishing, sign-in vocabulary",
+             "corpus test, phishing, no sign-in vocabulary": "Corpus phishing, no sign-in vocabulary",
+             "augmentation hold-out (ranks 1,001+)": "Sign-in pages, ranks above 1,000",
+             "sign-in pages of the top 1,000 domains (never trained)": "Sign-in pages, top 1,000 domains"}
+    rows = [[names[r["slice"]], "FPR" if r["metric"].startswith("false") else "Recall", f"{r['urls']:,}",
+             pct(r[f"{base}: rate"]), pct(r[f"{new}: rate"])] for _, r in t.iterrows() if r["slice"] in names]
+    d = pd.read_csv(v4 / "t37_v4_deployment_rule.csv").set_index("condition")
+    for key, label, fmt in (("corpus test PR-AUC", "PR-AUC", f3), ("corpus test recall", "Recall", pct),
+                            ("OpenPhish recall", "Recall", pct)):
+        where = "OpenPhish" if key.startswith("OpenPhish") else "Corpus test set"
+        n = 300 if where == "OpenPhish" else int(read("t09_split_audit").loc[1, "urls"])
+        rows.append([where, label, f"{n:,}", fmt(d.loc[key, "without augmentation"]), fmt(d.loc[key, "v4"])])
+    write("tab_signin", "llrrr", ["Data", "Metric", "URLs", "Without", "With"], rows, midrules=(4,))
+
+
 def importance():
     t = read("t26_feature_importance").head(10)
     rows = [[str(i + 1), code(r.feature), tex(r.group), f"{r.perm_importance_mean:.4f} $\\pm$ {r.perm_importance_std:.4f}"]
@@ -280,6 +299,7 @@ if __name__ == "__main__":
     leakage()
     robustness()
     out_of_source()
+    signin_experiment()
     importance()
     ablation_and_learning()
     errors()
