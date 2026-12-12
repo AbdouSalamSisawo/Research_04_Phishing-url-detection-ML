@@ -23,17 +23,20 @@ Design (see notebook section 3b):
   * At most --per-domain URLs per domain, with distinct paths.
 
 The script is resumable: every domain it queries is recorded in a log next to the
-output, and a rerun skips them. Output columns: url, domain, majestic_rank, pool,
+output, and a rerun skips those that succeeded. Output columns: url, domain, majestic_rank, pool,
 crawl, capture_timestamp.
 
 Usage (from the repository root):
-    python scripts/collect_signin_urls.py --train-target 1200 --eval-target 400
+    curl -o cluster.idx https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2020-40/indexes/cluster.idx
+    python scripts/collect_signin_urls.py --cluster-idx cluster.idx --train-target 800 --eval-target 600
 """
 
 from __future__ import annotations
 
 import argparse
+import bisect
 import csv
+import http.client
 import json
 import random
 import re
@@ -43,6 +46,8 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
+import zlib
+from collections import OrderedDict
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from pathlib import Path
 
@@ -126,6 +131,91 @@ def query_cc(crawl: str, domain: str, limit: int, retries: int = 4) -> list[dict
     return None
 
 
+# --- Local lookup in the crawl's own index files ------------------------------------------
+# The index server answers from cdx-*.gz shards that are also published on
+# data.commoncrawl.org, together with cluster.idx: the first key of every ~3,000-line
+# compressed block. Looking a key up in cluster.idx and range-requesting only the matching
+# blocks gives the same captures without the index server (which rate-limits heavily).
+
+# Paths where sites commonly put sign-in and account pages (SURT keys are lower-case).
+SIGNIN_PATH_PREFIXES = (
+    "/login", "/log-in", "/logon", "/signin", "/sign-in", "/sign_in", "/account", "/accounts",
+    "/myaccount", "/my-account", "/auth", "/oauth", "/sso", "/secure", "/password", "/user/login",
+    "/users/sign_in", "/users/login", "/customer/account", "/member/login", "/members/login",
+    "/en/login", "/en-us/login", "/us/en/login", "/ap/signin", "/session/new", "/idp",
+)
+MAX_BLOCKS_PER_PREFIX = 2
+MAX_CACHED_BLOCKS = 64  # neighbouring domains often share a block; more only costs memory
+
+
+def surt_host(host: str) -> str:
+    return ",".join(reversed(host.split("."))) + ")"
+
+
+class ClusterIndex:
+    def __init__(self, path: Path, crawl: str) -> None:
+        self.keys: list[str] = []
+        self.locs: list[tuple[str, int, int]] = []
+        with path.open(encoding="utf-8") as fh:
+            for line in fh:
+                key_ts, shard, offset, length, _ = line.rstrip("\n").split("\t")
+                self.keys.append(key_ts.split(" ")[0])
+                self.locs.append((shard, int(offset), int(length)))
+        self.base = f"https://data.commoncrawl.org/cc-index/collections/{crawl}/indexes/"
+        self._cache: OrderedDict[tuple[str, int, int], list[str]] = OrderedDict()
+
+    def blocks_for(self, prefix: str) -> list[tuple[str, int, int]]:
+        lo = max(bisect.bisect_right(self.keys, prefix) - 1, 0)
+        hi = bisect.bisect_left(self.keys, prefix + "￿")
+        return self.locs[lo:max(hi, lo + 1)][:MAX_BLOCKS_PER_PREFIX]
+
+    def fetch(self, loc: tuple[str, int, int], retries: int = 4) -> list[str] | None:
+        with _lock:
+            if loc in self._cache:
+                return self._cache[loc]
+        shard, offset, length = loc
+        req = urllib.request.Request(self.base + shard, headers={
+            "User-Agent": USER_AGENT, "Range": f"bytes={offset}-{offset + length - 1}"})
+        for attempt in range(retries):
+            try:
+                with urllib.request.urlopen(req, timeout=60) as resp:
+                    raw = resp.read()
+                lines = zlib.decompress(raw, 16 + zlib.MAX_WBITS).decode("utf-8", "replace").splitlines()
+                with _lock:
+                    self._cache[loc] = lines
+                    while len(self._cache) > MAX_CACHED_BLOCKS:
+                        self._cache.popitem(last=False)
+                return lines
+            except (urllib.error.URLError, TimeoutError, OSError, zlib.error, http.client.HTTPException):
+                time.sleep(3 * (attempt + 1))
+        return None
+
+    def captures(self, domain: str) -> list[dict] | None:
+        prefixes = []
+        for host in (domain, f"www.{domain}"):
+            prefixes += [surt_host(host) + p for p in SIGNIN_PATH_PREFIXES]
+        prefixes += [surt_host(f"{label}.{domain}") for label in sorted(_SIGNIN_HOST_LABELS)]
+        wanted: dict[tuple[str, int, int], None] = {}
+        for pre in prefixes:
+            for loc in self.blocks_for(pre):
+                wanted[loc] = None
+        out, failed = [], False
+        for loc in wanted:
+            lines = self.fetch(loc)
+            if lines is None:
+                failed = True
+                continue
+            for line in lines:
+                key, ts, js = line.split(" ", 2)
+                if not any(key.startswith(p) for p in prefixes):
+                    continue
+                cap = json.loads(js)
+                mime = cap.get("mime-detected") or cap.get("mime", "")
+                if cap.get("status") == "200" and mime.startswith("text/html"):
+                    out.append({"url": cap["url"], "timestamp": ts})
+        return None if failed and not out else out
+
+
 def pick(captures: list[dict], domain: str, per_domain: int) -> list[dict]:
     chosen, seen_paths, seen_canon = [], set(), set()
     for cap in captures:
@@ -159,7 +249,12 @@ def main() -> None:
     ap.add_argument("--eval-target", type=int, default=400)
     ap.add_argument("--workers", type=int, default=3)
     ap.add_argument("--out", type=Path, default=REPO / "data" / "augmentation" / "legit_signin_urls.csv")
+    ap.add_argument("--source", choices=("cluster", "index"), default="cluster",
+                    help="cluster: range-read the crawl's index files (default); index: the index server API")
+    ap.add_argument("--cluster-idx", type=Path,
+                    help="local copy of <crawl>/indexes/cluster.idx (required for --source cluster)")
     args = ap.parse_args()
+    cluster = ClusterIndex(args.cluster_idx, args.crawl) if args.source == "cluster" else None
 
     majestic = pd.read_csv(REPO / "data" / "raw" / "majestic_million.csv", usecols=["GlobalRank", "Domain"])
     corpus = pd.read_parquet(REPO / "data" / "processed" / "phishing_urls_clean.parquet", columns=["domain"])
@@ -181,7 +276,8 @@ def main() -> None:
     done: set[str] = set()
     counts = {"eval": 0, "train": 0}
     if log_path.exists():
-        done = set(pd.read_csv(log_path)["domain"])
+        log = pd.read_csv(log_path)
+        done = set(log.loc[log["result"] == "ok", "domain"])  # failed lookups are retried
     if args.out.exists():
         prev = pd.read_csv(args.out)
         counts.update(prev["pool"].value_counts().to_dict())
@@ -199,7 +295,7 @@ def main() -> None:
 
     def work(item):
         rank, dom, pool = item
-        caps = query_cc(args.crawl, dom, limit=60)
+        caps = cluster.captures(dom) if cluster else query_cc(args.crawl, dom, limit=60)
         if caps is None:
             return item, "error", []
         return item, "ok", pick(caps, dom, args.per_domain)
