@@ -32,3 +32,16 @@ v4 replaces v3 only if **all** of these hold, at the 0.5 threshold, against the 
 4. Recall on the OpenPhish snapshot falls by no more than 0.03.
 
 Recall on phishing URLs that contain sign-in vocabulary is reported whatever the outcome, because that is where the change is most likely to cost something. If any condition fails, v3 stays deployed and the result is reported as it is.
+
+## Outcome (added after the experiment)
+
+**Rejected; v3 stays deployed.** Condition 1 was met and conditions 2 to 4 were not. The rule above is unchanged from the version committed before training.
+
+| Condition | Without augmentation | v4 | Change | Met |
+|---|---|---|---|---|
+| 1. Sign-in false-positive rate (350 URLs, never trained on) | 80.6% | 4.6% | -76.0 points | Yes |
+| 2. Corpus test PR-AUC | 0.950 | 0.938 | -0.011 | No |
+| 3. Corpus test recall | 86.0% | 82.1% | -3.8 points | No |
+| 4. OpenPhish recall | 90.3% | 85.3% | -5.0 points | No |
+
+Recall on phishing URLs with sign-in vocabulary fell from 95.3% to 87.0%. Full results: `notebooks/v4_signin_augmentation.ipynb` and `reports/v4/`.

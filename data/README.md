@@ -15,13 +15,15 @@ The corpus was compiled by A. Hannousse and S. Yahiouche for *"Towards Benchmark
 
 **ThreatLens uses only the `url` and `status` columns.** The pre-computed features are discarded on purpose. All features are recomputed from the raw URL with the shared extractor in `threatlens_features/feature_extractor.py`, a verbatim copy of the ThreatLens AI backend's `app/services/feature_extractor.py`, which is the code that runs at inference time.
 
-## Sign-in augmentation (model v4)
+## Sign-in augmentation (the v4 experiment)
 
 `augmentation/legit_signin_urls.csv` **is committed**: it is small, and the lookup that produced it takes hours. It holds 1,162 genuine sign-in and account URLs of long-established domains, collected on 2026-12-13 by `scripts/collect_signin_urls.py`.
 
+The deployed model (v3) was **not** trained on these URLs. They are used only by `notebooks/v4_signin_augmentation.ipynb`, whose model was rejected; see `docs/v4_protocol.md`.
+
 | Pool | Majestic ranks | URLs | Domains | Role |
 |---|---|---|---|---|
-| `train` | 1,001 and below | 802 | 456 | Added to the legitimate class (20% of domains held out) |
+| `train` | 1,001 and below | 802 | 456 | Added to the legitimate class in the v4 experiment (20% of domains held out) |
 | `eval` | 1-1,000 | 360 | 183 | Never trained on |
 
 - **Source:** the [Common Crawl](https://commoncrawl.org) index, crawl `CC-MAIN-2020-40` (September 2020, the labelled corpus's era), used under the [Common Crawl terms of use](https://commoncrawl.org/terms-of-use). Every URL was fetched by Common Crawl as HTML with HTTP 200.

@@ -8,7 +8,7 @@ flags the real sign-in pages of large services. This script gathers real counter
 examples: URLs that Common Crawl actually fetched (HTTP 200, HTML) on long-established
 domains, whose address contains sign-in vocabulary.
 
-Design (see notebook section 3b):
+Design (used by notebooks/v4_signin_augmentation.ipynb):
   * Crawl CC-MAIN-2020-40 (September 2020), the same era as the labelled corpus, so the
     augmentation does not differ from it in time.
   * Domains come from the Majestic Million snapshot in data/raw (CC BY 3.0), with public

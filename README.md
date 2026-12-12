@@ -45,6 +45,7 @@ These are measured on **2,110 held-out URLs from 1,288 registrable domains that 
 | A **`www.` crawl artefact** (67% of legitimate vs 21% of phishing URLs) lets raw-URL models flip **24–27%** of decisions when `www.` is toggled. Canonical features flip **0%** | [t22](reports/tables/t22_www_prefix_by_class.csv), [t23](reports/tables/t23_robustness_meaning_preserving_edits.csv) |
 | Out of source: **90.7%** recall on fresh OpenPhish URLs and a **1.4%** false-positive rate on the Majestic top 1,000 domains | [t24](reports/tables/t24_out_of_source_probes.csv) |
 | Main weakness: **short look-alike domains** with no suspicious vocabulary (FNR 41% in the shortest URL quartile vs 3% in the longest) | [t30](reports/tables/t30_error_rates_by_segment.csv) |
+| Second weakness: the model flags about **80% of genuine sign-in pages** on popular sites. Retraining with such pages (v4) cut this to **4.6%** but lost 3.8 points of recall, past a limit fixed before training, so **v4 was rejected** and v3 stays deployed | [t36](reports/v4/tables/t36_signin_checks.csv), [t37](reports/v4/tables/t37_v4_deployment_rule.csv), [protocol](docs/v4_protocol.md) |
 | 0.6 MB model; about 15 ms to score and 25 ms to explain one URL on one CPU core | [t33](reports/tables/t33_computational_cost.csv) |
 
 ## Research questions
@@ -149,15 +150,18 @@ All 17 figures are in [`reports/figures/`](reports/figures/) and all 34 tables i
 ```
 .
 ├── notebooks/
-│   └── threatlens_phishing_url_detection.ipynb   the full study (run top to bottom)
+│   ├── threatlens_phishing_url_detection.ipynb   the full study (run top to bottom)
+│   └── v4_signin_augmentation.ipynb              retraining with sign-in pages (rejected)
 ├── threatlens_features/   verbatim copy of the backend's feature extractor + explanation service
 ├── data/                  downloaded by the notebook; not committed (see data/README.md)
+│   ├── augmentation/      genuine sign-in URLs for the v4 experiment (committed)
 │   ├── raw/               original source files, checksum-verified
 │   └── processed/         cleaned corpus produced by the notebook
 ├── reports/
 │   ├── figures/           every figure in the notebook (PNG)
 │   ├── tables/            every results table (CSV)
-│   └── results_summary.json
+│   ├── results_summary.json
+│   └── v4/                the same outputs for the v4 experiment
 ├── artifacts/             exported model artefacts (git-ignored, written by §19)
 ├── paper/                 LaTeX manuscript built from reports/
 ├── docs/images/           workflow and protocol diagrams (scripts/make_diagrams.py)
