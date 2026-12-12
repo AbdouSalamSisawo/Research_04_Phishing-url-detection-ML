@@ -8,6 +8,11 @@ IDENTICAL code. These two files are copies of
 from the ThreatLens AI application repository (feature schema 2.0.0), with
 only their internal imports made package-relative.
 
+domain_lists.py is a copy of backend/app/services/domain_lists.py (the
+shared-hosting and public-suffix rules). It is used only to choose which
+domains the legitimate sign-in augmentation may come from, so training data
+and the application's established-site check follow the same rules.
+
 Rules:
   * Change features in the application backend first, bump
     FEATURE_SCHEMA_VERSION there, then copy both files here again.
