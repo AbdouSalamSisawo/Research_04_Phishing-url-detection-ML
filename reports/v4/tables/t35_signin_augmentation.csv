@@ -1,0 +1,11 @@
+item,value
+collected URLs (both pools),1162
+after cleaning and corpus de-duplication,1125
+"training pool URLs (Majestic rank > 1,000)",772
+training pool domains,441
+"evaluation pool URLs (Majestic rank <= 1,000, never trained on)",350
+evaluation pool domains,179
+"legitimate URLs with sign-in vocabulary, corpus only",0.0073
+"legitimate URLs with sign-in vocabulary, with augmentation",0.1131
+phishing URLs with sign-in vocabulary,0.2252
+Common Crawl crawl,CC-MAIN-2020-40

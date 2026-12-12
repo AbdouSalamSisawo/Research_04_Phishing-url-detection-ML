@@ -71,3 +71,15 @@ def test_deployed_feature_set_never_flips():
 def test_every_figure_referenced_by_number_exists():
     figures = sorted(p.name for p in (REPO / "reports" / "figures").glob("fig*.png"))
     assert [f[:5] for f in figures] == [f"fig{i:02d}" for i in range(1, 18)]
+
+
+def test_v4_experiment_follows_its_deployment_rule():
+    """v4 is deployed only if every condition fixed in docs/v4_protocol.md is met; it was not."""
+    v4 = REPO / "reports" / "v4"
+    summary = json.loads((v4 / "results_summary.json").read_text(encoding="utf-8"))
+    rule = pd.read_csv(v4 / "tables" / "t37_v4_deployment_rule.csv")
+    assert len(rule) == 4
+    assert summary["deployed"] == bool(rule["met"].all())
+    assert SUMMARY["model_version"] == ("4.0.0" if summary["deployed"] else "3.0.0")
+    audit = pd.read_csv(v4 / "tables" / "t09_split_audit.csv")
+    assert audit.loc[1, "urls"] == table("t09_split_audit").loc[1, "urls"], "v4 must use the v3 test set"

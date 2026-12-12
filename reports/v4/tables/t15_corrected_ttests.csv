@@ -1,0 +1,4 @@
+comparison,mean_pr_auc_difference,t,p_corrected,significant_at_0.05
+hist_gradient_boosting vs logistic_regression,0.05144881246989603,7.043483485952486,5.833193968912532e-06,True
+hist_gradient_boosting vs random_forest,0.014639479362848491,2.9395362049601554,0.010766551319427777,True
+hist_gradient_boosting vs extra_trees,0.017652347442617514,3.821096126264368,0.00187124179984964,True

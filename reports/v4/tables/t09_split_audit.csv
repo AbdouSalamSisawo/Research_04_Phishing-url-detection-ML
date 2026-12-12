@@ -1,0 +1,4 @@
+set,urls,phishing_share,unique_domains,of_which_signin_augmentation,domains_shared_with_other_set
+development,9702,0.4686662543805401,5521,609,0
+"test (held out, = v3 test set)",2110,0.44597156398104265,1288,0,0
+sign-in augmentation hold-out,163,0.0,88,163,0

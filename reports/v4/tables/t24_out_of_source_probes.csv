@@ -1,0 +1,5 @@
+probe,subset,metric,urls,flagged,rate,wilson95_low,wilson95_high
+OpenPhish (all phishing),all,recall proxy,300,256,0.8533333333333334,0.8088365903800316,0.888895385754902
+OpenPhish (all phishing),not in training corpus,recall proxy,300,256,0.8533333333333334,0.8088365903800316,0.888895385754902
+"Majestic top 1,000 (legitimate)",all,false-positive-rate proxy,1000,17,0.017,0.010640599663218203,0.027056184371235047
+"Majestic top 1,000 (legitimate)",not in training corpus,false-positive-rate proxy,714,12,0.01680672268907563,0.009639741534669507,0.029145416639501504
