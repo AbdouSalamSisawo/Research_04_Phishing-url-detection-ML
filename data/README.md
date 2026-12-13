@@ -15,11 +15,13 @@ The corpus was compiled by A. Hannousse and S. Yahiouche for *"Towards Benchmark
 
 **ThreatLens uses only the `url` and `status` columns.** The pre-computed features are discarded on purpose. All features are recomputed from the raw URL with the shared extractor in `threatlens_features/feature_extractor.py`, a verbatim copy of the ThreatLens AI backend's `app/services/feature_extractor.py`, which is the code that runs at inference time.
 
-## Sign-in augmentation (the v4 experiment)
+## Sign-in augmentation (v4 and v5)
 
 `augmentation/legit_signin_urls.csv` **is committed**: it is small, and the lookup that produced it takes hours. It holds 1,162 genuine sign-in and account URLs of long-established domains, collected on 2026-12-13 by `scripts/collect_signin_urls.py`.
 
-The deployed model (v3) was **not** trained on these URLs. They are used only by `notebooks/v4_signin_augmentation.ipynb`, whose model was rejected; see `docs/v4_protocol.md`.
+v4 trained on the `train` pool at full weight and was rejected (`docs/v4_protocol.md`). The deployed model, **v5**, is trained on **both pools** (1,125 URLs after cleaning) at weight 0.15 (`docs/v5_protocol.md`), so neither pool is evaluation data any more.
+
+`augmentation/v5_eval_signin_urls.csv` is v5's evaluation pool: 409 sign-in URLs (397 after cleaning, 240 domains) of Majestic domains ranked above 10,000 that no earlier collection queried, from the same crawl. **It is never trained on.** `augmentation/openphish_fresh_v5.commits.csv` lists the 17 daily OpenPhish feed snapshots (27 November to 13 December 2026) behind v5's fresh phishing set; the URLs themselves are rebuilt by `scripts/fetch_openphish_history.py` and not committed.
 
 | Pool | Majestic ranks | URLs | Domains | Role |
 |---|---|---|---|---|

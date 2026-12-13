@@ -54,3 +54,17 @@ Conditions 2 to 4 are v4's, unchanged. Condition 5 is added. Recall on phishing 
 ## If v5 is accepted
 
 The model is refit with the chosen *w* on the whole corpus plus the 1,125 added URLs, as v3 was refit on the whole corpus, and exported as model version 5.0.0 with the same schema. The v5 sign-in pool is never trained on, so it stays a clean record of this evaluation. The backend's validator must pass before the artefacts are committed to the application.
+
+## Outcome (added after the run, 2026-12-13)
+
+The weight rule chose ***w* = 0.15** on development data (`reports/v5/tables/t41_weight_selection.csv`). The reference model reproduced v3's committed test metrics exactly. **All five conditions were met, so v5 replaces v3** (`reports/v5/tables/t37_v5_deployment_rule.csv`):
+
+| Condition | Reference (v3) | v5 | Change | Limit |
+|---|---|---|---|---|
+| 1. Sign-in FPR, v5 pool (397 URLs) | 83.6% [79.7, 86.9] | 19.4% [15.8, 23.6] | −64.2 points | ≤ −10, disjoint CIs |
+| 2. Corpus test PR-AUC | 0.9451 | 0.9388 | −0.0063 | ≥ −0.01 |
+| 3. Corpus test recall | 0.8608 | 0.8448 | −0.0159 | ≥ −0.02 |
+| 4. OpenPhish recall, original (300) | 0.9067 | 0.9000 | −0.0067 | ≥ −0.03 |
+| 5. OpenPhish recall, fresh (927) | 0.6958 | 0.6947 | −0.0011 | ≥ −0.03 |
+
+Recall on corpus phishing URLs with sign-in vocabulary fell from 95.8% to 89.6% (n = 192); recall without it was nearly unchanged (83.6% to 83.2%). The test-set losses were about twice the cross-validation losses, as with v4, which is why the selection margins were set at half the limits. Both models catch only about 70% of the fresh OpenPhish URLs, against about 90% of the 2025 snapshot; that drift is separate from v5. The refit model was exported as 5.0.0 and passed the backend's validator.
