@@ -1,0 +1,4 @@
+set,urls,phishing_share,unique_domains,of_which_signin_augmentation
+development,10218,0.4449990213348992,5788,1125
+"test (held out, = v3 test set)",2110,0.44597156398104265,1288,0
+v5 sign-in pool (evaluation only),397,0.0,240,0

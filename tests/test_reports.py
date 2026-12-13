@@ -83,3 +83,18 @@ def test_v4_experiment_follows_its_deployment_rule():
     assert SUMMARY["model_version"] == ("4.0.0" if summary["deployed"] else "3.0.0")
     audit = pd.read_csv(v4 / "tables" / "t09_split_audit.csv")
     assert audit.loc[1, "urls"] == table("t09_split_audit").loc[1, "urls"], "v4 must use the v3 test set"
+
+
+def test_v5_experiment_follows_its_protocol():
+    """docs/v5_protocol.md: weight chosen on CV only, reference reproduces v3, five-condition rule."""
+    v5 = REPO / "reports" / "v5"
+    summary = json.loads((v5 / "results_summary.json").read_text(encoding="utf-8"))
+    rule = pd.read_csv(v5 / "tables" / "t37_v5_deployment_rule.csv")
+    assert len(rule) == 5
+    assert summary["deployed"] == bool(rule["met"].all())
+    grid = pd.read_csv(v5 / "tables" / "t41_weight_selection.csv")
+    assert summary["signin_weight"] == grid.loc[grid["meets_rule"], "weight"].max()
+    for metric in ("pr_auc", "recall", "precision", "accuracy"):
+        assert summary["test_metrics_reference"][metric] == pytest.approx(SUMMARY["test_metrics"][metric], abs=1e-9)
+    audit = pd.read_csv(v5 / "tables" / "t09_split_audit.csv")
+    assert audit.loc[1, "urls"] == table("t09_split_audit").loc[1, "urls"], "v5 must use the v3 test set"

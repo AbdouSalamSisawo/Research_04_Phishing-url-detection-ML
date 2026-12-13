@@ -1,0 +1,11 @@
+item,value
+"added sign-in URLs (training), collected",1162
+"added sign-in URLs (training), after cleaning",1125
+added sign-in domains (training),620
+"v5 sign-in pool (evaluation), collected",409
+"v5 sign-in pool (evaluation), after cleaning",397
+v5 sign-in pool domains,240
+"v5 sign-in pool, lowest Majestic rank",10070
+legitimate corpus URLs with sign-in vocabulary,0.0073
+phishing corpus URLs with sign-in vocabulary,0.2252
+Common Crawl crawl,CC-MAIN-2020-40

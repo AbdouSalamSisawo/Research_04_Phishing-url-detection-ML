@@ -1,0 +1,88 @@
+{
+  "deployed": true,
+  "selected_model": "hist_gradient_boosting",
+  "hyperparameters": {
+    "l2_regularization": 0.8431013932082461,
+    "learning_rate": 0.034345084207755734,
+    "max_depth": 10,
+    "max_features": 1.0,
+    "max_iter": 200,
+    "max_leaf_nodes": 63,
+    "min_samples_leaf": 5
+  },
+  "signin_weight": 0.15,
+  "weight_grid": [
+    0.0,
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.35,
+    0.5
+  ],
+  "deployment_rule": [
+    {
+      "condition": "1. sign-in FPR, v5 pool",
+      "reference (v3)": 0.836272040302267,
+      "v5": 0.19395465994962216,
+      "change": -0.6423173803526449,
+      "limit": "<= -0.10, disjoint 95% CIs",
+      "met": true
+    },
+    {
+      "condition": "2. corpus test PR-AUC",
+      "reference (v3)": 0.9450931307831901,
+      "v5": 0.9387533825139236,
+      "change": -0.006339748269266532,
+      "limit": ">= -0.01",
+      "met": true
+    },
+    {
+      "condition": "3. corpus test recall",
+      "reference (v3)": 0.8607863974495218,
+      "v5": 0.844845908607864,
+      "change": -0.015940488841657774,
+      "limit": ">= -0.02",
+      "met": true
+    },
+    {
+      "condition": "4. OpenPhish recall, original",
+      "reference (v3)": 0.9066666666666666,
+      "v5": 0.9,
+      "change": -0.006666666666666599,
+      "limit": ">= -0.03",
+      "met": true
+    },
+    {
+      "condition": "5. OpenPhish recall, fresh",
+      "reference (v3)": 0.6957928802588996,
+      "v5": 0.6947141316073355,
+      "change": -0.0010787486515640987,
+      "limit": ">= -0.03",
+      "met": true
+    }
+  ],
+  "test_metrics": {
+    "accuracy": 0.8791469194312796,
+    "precision": 0.879424778761062,
+    "recall": 0.844845908607864,
+    "specificity": 0.9067579127459366,
+    "f1": 0.8617886178861789,
+    "mcc": 0.7549760549947675,
+    "roc_auc": 0.9453364411301884,
+    "pr_auc": 0.9387533825139236,
+    "brier": 0.08929801469708498
+  },
+  "test_metrics_reference": {
+    "accuracy": 0.8867298578199052,
+    "precision": 0.8823529411764706,
+    "recall": 0.8607863974495218,
+    "specificity": 0.9076133447390933,
+    "f1": 0.8714362560516407,
+    "mcc": 0.7704240108909914,
+    "roc_auc": 0.9504763056246699,
+    "pr_auc": 0.9450931307831901,
+    "brier": 0.08393132241877065
+  }
+}
