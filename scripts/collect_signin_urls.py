@@ -26,6 +26,12 @@ The script is resumable: every domain it queries is recorded in a log next to th
 output, and a rerun skips those that succeeded. Output columns: url, domain, majestic_rank, pool,
 crawl, capture_timestamp.
 
+v5 evaluation pool: sign-in pages of domains ranked above 10,000 (outside the application's
+established-site list) that no earlier collection queried:
+    python scripts/collect_signin_urls.py --cluster-idx cluster.idx --only-pool eval --min-rank 10001 \
+        --exclude-log data/augmentation/legit_signin_urls.log.csv --eval-target 400 \
+        --out data/augmentation/v5_eval_signin_urls.csv
+
 Usage (from the repository root):
     curl -o cluster.idx https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2020-40/indexes/cluster.idx
     python scripts/collect_signin_urls.py --cluster-idx cluster.idx --train-target 800 --eval-target 600
@@ -253,6 +259,12 @@ def main() -> None:
                     help="cluster: range-read the crawl's index files (default); index: the index server API")
     ap.add_argument("--cluster-idx", type=Path,
                     help="local copy of <crawl>/indexes/cluster.idx (required for --source cluster)")
+    ap.add_argument("--min-rank", type=int, default=1,
+                    help="skip domains ranked better than this (v5: 10001, outside the established-site list)")
+    ap.add_argument("--only-pool", choices=("eval", "train"),
+                    help="label every collected URL with this pool and query no other (v5 uses eval)")
+    ap.add_argument("--exclude-log", type=Path, action="append", default=[],
+                    help="query log of an earlier collection; its domains are never queried again")
     args = ap.parse_args()
     cluster = ClusterIndex(args.cluster_idx, args.crawl) if args.source == "cluster" else None
 
@@ -260,12 +272,18 @@ def main() -> None:
     corpus = pd.read_parquet(REPO / "data" / "processed" / "phishing_urls_clean.parquet", columns=["domain"])
     corpus_domains = set(corpus["domain"].str.lower())
 
+    excluded = set()
+    for path in args.exclude_log:
+        excluded |= set(pd.read_csv(path)["domain"])
+
     candidates = []
     for rank, dom in majestic.itertuples(index=False):
         dom = str(dom).strip().lower().rstrip(".")
-        if looks_like_public_suffix(dom) or is_shared_hosting(dom) or dom in corpus_domains:
+        if (rank < args.min_rank or dom in excluded or looks_like_public_suffix(dom)
+                or is_shared_hosting(dom) or dom in corpus_domains):
             continue
-        candidates.append((int(rank), dom, "eval" if rank <= EVAL_MAX_RANK else "train"))
+        pool = args.only_pool or ("eval" if rank <= EVAL_MAX_RANK else "train")
+        candidates.append((int(rank), dom, pool))
     rng = random.Random(42)
     pools = {p: [c for c in candidates if c[2] == p] for p in ("eval", "train")}
     for p in pools.values():
@@ -301,6 +319,8 @@ def main() -> None:
         return item, "ok", pick(caps, dom, args.per_domain)
 
     for pool in ("eval", "train"):
+        if args.only_pool and pool != args.only_pool:
+            continue
         queue = [c for c in pools[pool] if c[1] not in done]
         print(f"[{pool}] have {counts.get(pool, 0)}, target {targets[pool]}, {len(queue)} domains left", flush=True)
         with ThreadPoolExecutor(max_workers=args.workers) as ex:
