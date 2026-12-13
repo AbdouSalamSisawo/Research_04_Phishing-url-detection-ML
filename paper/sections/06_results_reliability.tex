@@ -82,20 +82,29 @@ Neither probe is a benchmark. Neither is labelled by hand, the Majestic URLs are
   \input{tables/tab_out_of_source}
 \end{table}
 
-\subsection{Genuine sign-in pages, and a retraining that was rejected}
+\subsection{Genuine sign-in pages: one retraining rejected, one adopted}
 \label{sec:results-signin}
 
 The Majestic probe uses home pages, so it cannot show how the model treats the sign-in pages of the same sites. The corpus gives reason to check: sign-in words occur in fewer than 1\% of its legitimate URLs but in 22.5\% of its phishing URLs. After the study was complete we therefore collected genuine sign-in and account URLs of established domains from a September 2020 Common Crawl index \citep{commoncrawl}, the same period as the corpus. Domains that occur in the corpus were excluded. After cleaning, 350 URLs from 179 domains ranked in the Majestic top 1,000 were reserved for evaluation, and 772 URLs from 441 lower-ranked domains were available for training, with a fifth of those domains held out.
 
 We then repeated tuning and selection with the training URLs added to the legitimate class. A rule written before training allowed the new model to replace the deployed one only if it lowered the false-positive rate on the reserved sign-in pages by at least 10 points with disjoint confidence intervals, while losing at most 0.01 PR-AUC, 2 points of test recall and 3 points of OpenPhish recall. The reference is the same configuration trained without the added URLs.
 
-\Cref{tab:signin} gives the outcome. Without augmentation the model flags \textbf{80.6\%} (Wilson 95\% CI 76.1--84.4\%) of the reserved sign-in pages. With it, the rate is \textbf{4.6\%} (2.8--7.3\%). The other three conditions fail: PR-AUC falls by 0.011, test recall by 3.8 points and OpenPhish recall by 5.0 points. \textbf{The retrained model was rejected, and all other results in this paper describe the model without augmentation.} The loss is largest on phishing URLs that contain sign-in words, and a shifted threshold explains only part of it: with the test false-positive rate matched, recall is still 83.4\% against 86.0\%.
+\Cref{tab:signin} gives the outcome. Without augmentation the model flags \textbf{80.6\%} (Wilson 95\% CI 76.1--84.4\%) of the reserved sign-in pages. With it, the rate is \textbf{4.6\%} (2.8--7.3\%). The other three conditions fail: PR-AUC falls by 0.011, test recall by 3.8 points and OpenPhish recall by 5.0 points. \textbf{The retrained model was rejected.} Outside this subsection, all results describe the model without augmentation (v3). The loss is largest on phishing URLs that contain sign-in words, and a shifted threshold explains only part of it: with the test false-positive rate matched, recall is still 83.4\% against 86.0\%.
 
-An exploratory comparison, made after this outcome was known, suggests a better trade-off. In development-set cross-validation, giving the added URLs a weight of 0.25 lowers the sign-in false-positive rate from 81.4\% to 18.4\% and costs 0.001 PR-AUC and 1.5 points of recall. Confirming this needs a new evaluation set, because the present one informed the idea.
+An exploratory comparison, made after this outcome was known, suggested that a smaller weight on the added URLs gives a better trade-off. Because the evaluation set had informed that idea, we tested it on new data under a second protocol, committed before any model was trained. It keeps v3's configuration without re-tuning, adds all 1,125 cleaned sign-in URLs to training at a weight $w$, and chooses $w$ from a fixed grid on development data alone: the largest $w$ whose repeated grouped cross-validation loses at most 1 point of recall and 0.005 PR-AUC, half the deployment limits. Two evaluation sets were new: 397 sign-in URLs from 240 domains ranked above 10,000, which no earlier step had queried, and 927 phishing URLs from OpenPhish feed snapshots of 27 November to 13 December 2026, none in the corpus. The deployment rule kept the four limits above and added a fifth: at most 3 points of recall lost on the new OpenPhish set.
+
+The rule chose $w = 0.15$; at $w = 0.2$ cross-validated recall already fell by 1.5 points. The reference ($w = 0$) reproduced v3's test results exactly. \Cref{tab:signin-v5} gives the outcome. On the new sign-in pages the false-positive rate falls from \textbf{83.6\%} (79.7--86.9\%) to \textbf{19.4\%} (15.8--23.6\%). PR-AUC falls by 0.006, test recall by 1.6 points, and OpenPhish recall by 0.7 and 0.1 points. \textbf{All five conditions hold, so this model (v5) replaced v3 in the application.} The recall it gives up is again on phishing URLs with sign-in words (95.8\% to 89.6\%), and the test-set losses are about twice the cross-validation estimates, as they were for v4. Both models catch only about 70\% of the late-2026 OpenPhish URLs against about 90\% of the 2025 snapshot, which points to drift in phishing URLs rather than an effect of the retraining.
 
 \begin{table}[t]
   \centering\small
   \caption{Effect of adding genuine sign-in URLs to the legitimate training class, at threshold 0.5. FPR: false-positive rate. ``Without'' is the same configuration trained on the corpus alone, so it differs slightly from the deployed model. Sign-in pages ranked above 1,000 are the held-out domains of the training pool.}
   \label{tab:signin}
   \input{tables/tab_signin}
+\end{table}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Second retraining (v5): the same sign-in URLs added at weight 0.15, evaluated on new data at threshold 0.5. ``v3'' is the configuration trained without them, which reproduces the study model exactly. Sign-in pages ranked above 10,000 and the 2026 OpenPhish URLs were collected after v4 and never used for training or for choosing the weight.}
+  \label{tab:signin-v5}
+  \input{tables/tab_signin_v5}
 \end{table}

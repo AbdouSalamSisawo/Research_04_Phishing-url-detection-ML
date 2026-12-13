@@ -229,6 +229,24 @@ def signin_experiment():
     write("tab_signin", "llrrr", ["Data", "Metric", "URLs", "Without", "With"], rows, midrules=(4,))
 
 
+def signin_v5():
+    v5 = REPO / "reports" / "v5" / "tables"
+    t = pd.read_csv(v5 / "t36_signin_checks.csv")
+    names = {("v5 sign-in pool", "all"): ("Sign-in pages, ranks above 10,000", "FPR"),
+             ("corpus test", "phishing, sign-in vocabulary"): ("Corpus phishing, sign-in vocabulary", "Recall"),
+             ("corpus test", "phishing, no sign-in vocabulary"): ("Corpus phishing, no sign-in vocabulary", "Recall"),
+             ("OpenPhish, original snapshot", "all"): ("OpenPhish, 2025 snapshot", "Recall"),
+             ("OpenPhish, fresh", "all"): ("OpenPhish, Nov.--Dec. 2026", "Recall")}
+    rows = [[names[(r["data"], r["part"])][0], names[(r["data"], r["part"])][1], f"{r['urls']:,}",
+             pct(r["reference_rate"]), pct(r["v5_rate"])]
+            for _, r in t.iterrows() if (r["data"], r["part"]) in names]
+    d = pd.read_csv(v5 / "t37_v5_deployment_rule.csv")
+    n = int(read("t09_split_audit").loc[1, "urls"])
+    for i, (label, fmt) in ((1, ("PR-AUC", f3)), (2, ("Recall", pct))):
+        rows.append(["Corpus test set", label, f"{n:,}", fmt(d.loc[i, "reference (v3)"]), fmt(d.loc[i, "v5"])])
+    write("tab_signin_v5", "llrrr", ["Data", "Metric", "URLs", "v3", "v5"], rows, midrules=(5,))
+
+
 def importance():
     t = read("t26_feature_importance").head(10)
     rows = [[str(i + 1), code(r.feature), tex(r.group), f"{r.perm_importance_mean:.4f} $\\pm$ {r.perm_importance_std:.4f}"]
@@ -300,6 +318,7 @@ if __name__ == "__main__":
     robustness()
     out_of_source()
     signin_experiment()
+    signin_v5()
     importance()
     ablation_and_learning()
     errors()
