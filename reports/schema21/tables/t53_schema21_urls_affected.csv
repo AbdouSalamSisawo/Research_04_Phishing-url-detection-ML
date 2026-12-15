@@ -1,0 +1,6 @@
+set,urls,urls whose score changed
+corpus test,2110,1
+v5 sign-in pool,397,0
+"OpenPhish, original",300,0
+"OpenPhish, fresh",927,2
+"Majestic top 1,000 (not in training)",487,0

@@ -51,3 +51,21 @@ Schema 2.1.0 is served only if **all** of these hold at the 0.5 threshold:
 5. The false-positive rate on the v5 sign-in pool does not rise.
 
 If any condition fails, schema 2.0.0 stays deployed and the result is reported as it is.
+
+## Outcome (added after the run, 2026-12-15)
+
+The rebuilt evaluation model reproduced v5's committed results exactly, so the gate passed. **Condition 2 failed, so schema 2.1.0 is rejected and schema 2.0.0 stays deployed** (`reports/schema21/tables/t51_schema21_deployment_rule.csv`):
+
+| Condition | Schema 2.0.0 | Schema 2.1.0 | Change | Limit | Met |
+|---|---|---|---|---|---|
+| 1. Tracking probe flagged | 24 of 24 | 0 of 24, each identical to its page | −24 | 0 of 24 | yes |
+| 2. Corpus test recall | 0.8448 | 0.8438 | −0.0011 | ≥ 0 | **no** |
+| 3. Corpus test PR-AUC | 0.9388 | 0.9384 | −0.0004 | ≥ −0.005 | yes |
+| 4. OpenPhish recall, original / fresh | 0.9000 / 0.6947 | 0.9000 / 0.6947 | 0 / 0 | ≥ 0 | yes |
+| 5. Sign-in FPR, v5 pool | 19.4% | 19.4% | 0 | ≤ 0 | yes |
+
+Three evaluation URLs changed score (`t54_schema21_changed_urls.csv`). The failure is a single corpus test URL: a phishing page on telegra.ph shared through Facebook. With its `fbclid` it scored 77.5; without it, 9.8. The model was catching that page by the click identifier, not by the page's own address. Two fresh OpenPhish URLs carrying TikTok's `ttclid` stayed above 90.
+
+What this shows: in this corpus, click identifiers are evidence for phishing (9 of the 10 corpus URLs that carry one are phishing), because phishing is spread through social and ad links while the corpus's legitimate URLs rarely have query strings. Ignoring them at inference time fixes the false alarms on legitimate links but removes a cue the current model leans on. The protocol's "must not fall" limit for recall is not relaxed after the fact. The candidate extractor (`reports/schema21/feature_extractor_2_1_0_candidate.py`) and `scripts/evaluate_schema21.py` reproduce this run.
+
+The underlying problem, legitimate URLs with query strings missing from the training data, is left to a retrained model (v6) with its own protocol, which can learn from legitimate links that carry click identifiers instead of having them hidden.

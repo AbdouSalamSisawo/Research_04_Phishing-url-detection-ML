@@ -1,0 +1,13 @@
+,schema 2.0.0,schema 2.1.0
+corpus test PR-AUC,0.9387533825139236,0.9383986280037807
+corpus test recall,0.844845908607864,0.8437832093517534
+corpus test precision,0.879424778761062,0.8792912513842747
+corpus test FPR,0.0932420872540633,0.0932420872540633
+v5 sign-in pool FPR,0.19395465994962216,0.19395465994962216
+v5 sign-in pool FPR 95% CI,"[0.158, 0.236] (n=397)","[0.158, 0.236] (n=397)"
+"OpenPhish, original recall",0.9,0.9
+"OpenPhish, original recall 95% CI","[0.861, 0.929] (n=300)","[0.861, 0.929] (n=300)"
+"OpenPhish, fresh recall",0.6947141316073355,0.6947141316073355
+"OpenPhish, fresh recall 95% CI","[0.664, 0.724] (n=927)","[0.664, 0.724] (n=927)"
+"Majestic top 1,000 (not in training) FPR",0.008213552361396304,0.008213552361396304
+"Majestic top 1,000 (not in training) FPR 95% CI","[0.003, 0.021] (n=487)","[0.003, 0.021] (n=487)"
