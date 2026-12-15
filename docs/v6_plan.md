@@ -87,3 +87,45 @@ OpenPhish community feed: non-commercial use only. The terms allow academic, ind
 ## If v6 is accepted
 
 Refit on everything the accepted candidate trained on, using the whole corpus, as for v3 and v5. Export as model version 6.0.0 with schema 2.0.0. Pass the backend validator. Then reassess the app's click-code note on the tracking probe and the invariance pairs: keep it, reword it, or retire it.
+
+## Outcome (added after the run, 2026-12-16)
+
+The rebuilt v5 reproduced its committed t37 results exactly, so the gate passed. Collected data:
+
+- B: 2,500 phishing URLs and 2,448 legitimate URLs (2,500 collected; 52 dropped by cleaning).
+- Fresh legitimate v6: 487 URLs (500 collected).
+
+**Neither candidate met the rule, so v5 stays deployed** (`reports/v6/tables/t61`–`t63`).
+
+**A + B failed 3 of 9 conditions:**
+
+| Condition | v5 | A + B | Limit | Met |
+|---|---|---|---|---|
+| 1. Tracking probe flagged | 23 of 24 | 1 of 24 | ≤ 2 | yes |
+| 2. Legitimate flip rate when a code is added | 83.7% | 6.7% | ≤ 5% | **no** |
+| 3. Phishing recall, with code minus without | n/a | −0.017 | ≥ −0.02 | yes |
+| 4. Drift-test recall | 69.5% [66.4, 72.4] | 84.1% [81.7, 86.4] | ≥ +5 pts, disjoint CIs | yes |
+| 5a. Corpus test PR-AUC | 0.9388 | 0.9278 | ≥ −0.01 | **no** (−0.0110) |
+| 5b. Corpus test recall | 0.8448 | 0.8587 | ≥ −0.02 | yes |
+| 5c. OpenPhish recall, original | 0.900 | 0.927 | ≥ −0.03 | yes |
+| 6. Sign-in FPR, v5 pool | 19.4% | 28.7% | ≤ +3 pts | **no** (+9.3) |
+| 7. FPR, fresh legitimate v6 | 32.4% | 11.3% | ≤ v5 | yes |
+
+**The fallback, A alone, failed 3 of 9:**
+
+- Condition 1: 3 of 24 probe links flagged (limit 2).
+- Condition 2: 9.5% legitimate flip rate (limit 5%).
+- Condition 5c: original OpenPhish recall 0.867, a fall of 0.033 (limit 0.03).
+
+No other model was tried.
+
+**What the run shows** (reported, not used for any decision):
+
+- **Recent data (B) helps.** It is the main source of the drift gain: B alone reaches 84.7% on the drift test. With the codes added as well, it is also the main cut in false alarms on real legitimate links with query strings, from 32.4% to 11.3%.
+- **B also costs.** It raises false alarms on sign-in pages (19.4% to 28.7%) and on Majestic top-1,000 home pages (0.8% to 6.6%), and it lowers PR-AUC slightly.
+- **The click-code copies (A) work for their target.** Probe flags fell from 23 to 1–3, and the flip rate from 84% to 7–10%. They stop short of the 5% limit.
+- **v5 has a large gap of its own:** it flags 32.4% of real legitimate links with query strings, from sites ranked below 1,000. The app's established-site list does not cover those sites.
+
+Note: v5 flags 23 of 24 probe links here because this is v5's evaluation model, trained on the development split. The deployed model, refit on all data, flags 24.
+
+Any further attempt needs a new protocol, fixed in advance, with evaluation data this run did not use.

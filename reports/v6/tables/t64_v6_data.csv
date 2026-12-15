@@ -1,0 +1,9 @@
+set,urls
+B phishing (OpenPhish 2026-09-01..11-26),2500
+B legitimate (CC-MAIN-2026-39),2448
+corpus test,2110
+v5 sign-in pool,397
+"OpenPhish, original",300
+drift test (v5 fresh OpenPhish),927
+fresh legitimate v6,487
+"Majestic top 1,000 (not in training)",487

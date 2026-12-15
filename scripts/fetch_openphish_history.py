@@ -17,6 +17,12 @@ set can be rebuilt exactly).
 
 Usage (from the repository root):
     python scripts/fetch_openphish_history.py --since 2026-11-27 --until 2026-12-13
+
+v6 training phishing (docs/v6_plan.md): the window before v5's fresh set, sharing no URL or
+registrable domain with it, capped at 2,500:
+    python scripts/fetch_openphish_history.py --since 2026-09-01 --until 2026-11-26 \
+        --exclude-urls data/raw/openphish_fresh_v5.txt --cap 2500 \
+        --out data/raw/openphish_train_v6.txt --commits-out data/augmentation/openphish_train_v6.commits.csv
 """
 
 from __future__ import annotations
@@ -72,9 +78,15 @@ def main() -> None:
     ap.add_argument("--until", required=True)
     ap.add_argument("--per-domain", type=int, default=3)
     ap.add_argument("--commits", type=Path, help="rebuild from this commit list instead of the API")
+    ap.add_argument("--out", type=Path, default=REPO / "data" / "raw" / "openphish_fresh_v5.txt")
+    ap.add_argument("--commits-out", type=Path,
+                    default=REPO / "data" / "augmentation" / "openphish_fresh_v5.commits.csv")
+    ap.add_argument("--exclude-urls", type=Path, action="append", default=[],
+                    help="URL list whose URLs AND registrable domains are excluded (v6: v5's fresh set)")
+    ap.add_argument("--cap", type=int, help="keep a random sample of at most this many URLs (seed 42)")
     args = ap.parse_args()
 
-    commits_path = REPO / "data" / "augmentation" / "openphish_fresh_v5.commits.csv"
+    commits_path = args.commits_out
     if args.commits:
         commits = pd.read_csv(args.commits).to_dict("records")
     else:
@@ -85,6 +97,13 @@ def main() -> None:
     corpus = pd.read_parquet(REPO / "data" / "processed" / "phishing_urls_clean.parquet", columns=["url", "domain"])
     corpus_urls = {normalise_url_for_dedup(u) for u in corpus["url"]}
     corpus_domains = set(corpus["domain"].str.lower())
+    for path in args.exclude_urls:
+        for u in path.read_text(encoding="utf-8").split():
+            try:
+                corpus_domains.add(parse_url(u).registrable_domain.lower())
+            except URLValidationError:
+                continue
+            old.add(normalise_url_for_dedup(u))
 
     seen, per_domain, kept = set(), {}, []
     for c in commits:
@@ -95,7 +114,7 @@ def main() -> None:
             except URLValidationError:
                 continue
             canon = normalise_url_for_dedup(u)
-            dom = p.registrable_domain
+            dom = p.registrable_domain.lower()
             if canon in seen or canon in old or canon in corpus_urls or dom in corpus_domains:
                 continue
             seen.add(canon)
@@ -107,7 +126,9 @@ def main() -> None:
         urls = per_domain[dom]
         kept += urls if len(urls) <= args.per_domain else rng.sample(urls, args.per_domain)
 
-    out = REPO / "data" / "raw" / "openphish_fresh_v5.txt"
+    if args.cap and len(kept) > args.cap:
+        kept = rng.sample(kept, args.cap)
+    out = args.out
     out.write_text("\n".join(kept) + "\n", encoding="utf-8")
     with commits_path.open("w", encoding="utf-8", newline="") as fh:
         w = csv.DictWriter(fh, ["date", "sha", "urls"])
