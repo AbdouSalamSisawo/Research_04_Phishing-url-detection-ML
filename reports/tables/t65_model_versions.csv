@@ -1,0 +1,7 @@
+version,status,corpus test PR-AUC,corpus test recall,corpus test FPR,OpenPhish 2025 recall (n=300),OpenPhish Nov-Dec 2026 recall (n=927),sign-in pages FPR (n=397),legitimate links with query strings FPR (n=487),"Majestic top-1,000 home pages FPR (n=487)",click-code probe flagged (of 24)
+v3,study model; replaced by v5,0.9451,0.8608,0.0924,0.9067,0.6958,0.8363,--,0.0082,--
+v5,deployed (5.0.0),0.9388,0.8448,0.0932,0.9,0.6947,0.194,0.3244,0.0082,23
+schema 2.1.0,rejected (corpus recall fell),0.9384,0.8438,0.0932,0.9,0.6947,0.194,--,0.0082,0
+v6 A,rejected (fallback),0.9341,0.831,0.0958,0.8667,0.6656,0.1763,0.2238,0.0062,3
+v6 B,attribution only,0.929,0.8512,0.1189,0.92,0.8468,0.2846,0.1006,0.0637,11
+v6 A+B,rejected (candidate),0.9278,0.8587,0.118,0.9267,0.8414,0.2872,0.1129,0.0657,1

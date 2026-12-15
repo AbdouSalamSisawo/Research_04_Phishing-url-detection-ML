@@ -47,6 +47,9 @@ These are the study model's results (v3), measured on **2,110 held-out URLs from
 | Main weakness: **short look-alike domains** with no suspicious vocabulary (FNR 41% in the shortest URL quartile vs 3% in the longest) | [t30](reports/tables/t30_error_rates_by_segment.csv) |
 | Second weakness: the model flags about **80% of genuine sign-in pages**. Retraining with such pages at full weight (v4) cut this to 4.6% but lost 3.8 points of recall, past a limit fixed before training, so **v4 was rejected** | [t37](reports/v4/tables/t37_v4_deployment_rule.csv), [protocol](docs/v4_protocol.md) |
 | Adding the same pages at weight **0.15** (v5, chosen by cross-validation) cut false alarms on sign-in pages of sites ranked above 10,000, which played no part in training, from **83.6% to 19.4%**, for −0.006 PR-AUC and −1.6 points of recall. It met all five conditions fixed before training, so **v5 is deployed** | [t36](reports/v5/tables/t36_signin_checks.csv), [t37](reports/v5/tables/t37_v5_deployment_rule.csv), [protocol](docs/v5_protocol.md) |
+| v5 flags almost every legitimate link carrying a **click-tracking code** (`srsltid`, `gclid`, `fbclid`) and about **a third of real legitimate links with query strings**. Ignoring the codes at inference (schema 2.1.0) hid a real phishing link, so it was **rejected** | [t51](reports/schema21/tables/t51_schema21_deployment_rule.csv), [protocol](docs/schema_2_1_protocol.md) |
+| Retraining with code-augmented copies and **recent data** (v6) raised recall on late-2026 phishing from **69.5% to 84.1%** and cut false alarms on links with query strings from **32.4% to 11.3%**, but failed 3 of 9 pre-set conditions (sign-in false alarms +9.3 points, PR-AUC −0.011), so **v6 was rejected and v5 stays deployed** | [t61](reports/v6/tables/t61_v6_deployment_rule_AB.csv), [t63](reports/v6/tables/t63_v6_all_metrics.csv), [protocol](docs/v6_plan.md) |
+| Every version on the same evaluation sets | [t65](reports/tables/t65_model_versions.csv) |
 | 0.6 MB model; about 15 ms to score and 25 ms to explain one URL on one CPU core | [t33](reports/tables/t33_computational_cost.csv) |
 
 ## Research questions
@@ -156,7 +159,7 @@ All 17 figures are in [`reports/figures/`](reports/figures/) and all 34 tables i
 │   └── v5_weighted_signin.ipynb                  the same pages at a reduced weight (deployed)
 ├── threatlens_features/   verbatim copy of the backend's feature extractor + explanation service
 ├── data/                  downloaded by the notebook; not committed (see data/README.md)
-│   ├── augmentation/      genuine sign-in URLs for v4 and v5, fresh OpenPhish commit list (committed)
+│   ├── augmentation/      sign-in URLs (v4, v5), recent Common Crawl URLs (v6), OpenPhish commit lists (committed)
 │   ├── raw/               original source files, checksum-verified
 │   └── processed/         cleaned corpus produced by the notebook
 ├── reports/
@@ -164,7 +167,10 @@ All 17 figures are in [`reports/figures/`](reports/figures/) and all 34 tables i
 │   ├── tables/            every results table (CSV)
 │   ├── results_summary.json
 │   ├── v4/                the same outputs for the v4 experiment
-│   └── v5/                the same outputs for v5, the deployed model
+│   ├── v5/                the same outputs for v5, the deployed model
+│   ├── schema21/          ignoring click codes at inference (rejected)
+│   └── v6/                retraining with click-code copies and recent data (rejected)
+├── scripts/               data collection and the schema 2.1.0 / v6 evaluations
 ├── artifacts/             exported model artefacts (git-ignored, written by §19)
 ├── paper/                 LaTeX manuscript built from reports/
 ├── docs/images/           workflow and protocol diagrams (scripts/make_diagrams.py)

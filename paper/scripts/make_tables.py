@@ -247,6 +247,24 @@ def signin_v5():
     write("tab_signin_v5", "llrrr", ["Data", "Metric", "URLs", "v3", "v5"], rows, midrules=(5,))
 
 
+def versions():
+    t = read("t65_model_versions")
+    names = {"v3": "v3 (study)", "v5": "v5 (deployed)", "schema 2.1.0": "Schema 2.1.0", "v6 A": "v6 A",
+             "v6 B": "v6 B", "v6 A+B": "v6 A+B"}
+
+    def num(x, f):
+        return "--" if str(x) == "--" else f(float(x))
+
+    rows = [[names[r["version"]], num(r["corpus test PR-AUC"], f3), num(r["corpus test recall"], pct),
+             num(r["OpenPhish 2025 recall (n=300)"], pct), num(r["OpenPhish Nov-Dec 2026 recall (n=927)"], pct),
+             num(r["sign-in pages FPR (n=397)"], pct), num(r["legitimate links with query strings FPR (n=487)"], pct),
+             num(r["Majestic top-1,000 home pages FPR (n=487)"], pct),
+             "--" if str(r["click-code probe flagged (of 24)"]) == "--" else str(r["click-code probe flagged (of 24)"])]
+            for _, r in t.iterrows()]
+    write("tab_versions", "lrrrrrrrr", ["Version", "PR-AUC", "Recall", "OP 2025", "OP 2026", "FPR sign-in",
+                                        "FPR query", "FPR home", "Probe"], rows, midrules=(2, 3))
+
+
 def importance():
     t = read("t26_feature_importance").head(10)
     rows = [[str(i + 1), code(r.feature), tex(r.group), f"{r.perm_importance_mean:.4f} $\\pm$ {r.perm_importance_std:.4f}"]
@@ -319,6 +337,7 @@ if __name__ == "__main__":
     out_of_source()
     signin_experiment()
     signin_v5()
+    versions()
     importance()
     ablation_and_learning()
     errors()
