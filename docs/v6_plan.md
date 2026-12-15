@@ -1,6 +1,6 @@
-# Model v6: plan (DRAFT, not yet fixed)
+# Model v6: protocol fixed before training
 
-Drafted on 2026-12-15. **Status: draft for review.** Nothing below is binding until this line reads "Fixed on <date>" in a commit made before any v6 model is trained or any v6 evaluation data is scored. Any change to it after that point is a new protocol and must say so.
+**Status: Fixed on 2026-12-15**, before any v6 data was collected, any v6 model was trained or any v6 evaluation was scored. The draft of the same day (commit `d3bff52`) is superseded. Its one substantive change is the drift test set (see "Change from the draft"). Any change after this commit is a new protocol and must say so.
 
 ## Why v6
 
@@ -12,61 +12,78 @@ v5 (deployed as 5.0.0) has three known weaknesses. v6 targets the first two.
 
 ## What changes
 
-| | v6 |
+| Item | v6 |
 |---|---|
 | Features, extractor, schema | **Unchanged** (57 features, schema 2.0.0). No app change is needed to deploy v6 |
-| Learner, hyperparameters, threshold | v3's, unchanged (as in v5). No re-tuning |
-| Corpus split | Identical to v3 and v5 |
+| Learner, hyperparameters, threshold | v3's, unchanged (as in v5). No re-tuning, no weight search |
+| Corpus split | Identical to v3 and v5. Every added URL is training-only, like v5's sign-in URLs, so the corpus test set does not move |
 | v5's sign-in augmentation | Kept: 1,125 URLs at weight 0.15 |
 | **A. Click-code augmentation** | New. See below |
-| **B. Recent data, both classes** | New. See below |
+| **B. Recent data, both classes** | New, weight 1. See below |
 
 ### A. Click-code augmentation (counterfactual, both classes)
 
 Teach the model that a click code carries no information. The method appends codes to URLs **of both classes at the same rate**, rather than adding codes to legitimate URLs only. Adding them to one class would teach the opposite mistake: phishing links do arrive through ads and social posts.
 
-- For a fixed random 15% of training URLs in each class, add a copy with one click code appended. Codes are drawn uniformly from `srsltid`, `gclid`, `fbclid`, `msclkid` and `ttclid`. A code joins with `&` if a query already exists, `?` otherwise.
-- The copy keeps the original's label, its domain group (so a URL and its copy never fall on both sides of a cross-validation split) and its weight.
-- **Code values are synthetic**: random strings in each platform's published shape (character set, typical length, known prefix such as `IwAR` for fbclid). They are not real identifiers. This is disclosed in the report.
-- Preferred alternative, if feasible: real legitimate URLs that carry click codes, from the Common Crawl columnar index (which can filter on query parameters, unlike the URL index used so far). It needs AWS Athena. If used, it replaces the legitimate half of the synthetic copies, and the phishing half stays synthetic.
+- For a random 15% of the training URLs in each class (seed 42), add a copy with one click code appended. Training URLs here means the corpus development URLs, the sign-in URLs and B. Codes are drawn uniformly from `srsltid`, `gclid`, `fbclid`, `msclkid` and `ttclid`. A code joins with `&` if a query already exists, `?` otherwise, and goes before any `#fragment`.
+- The copy keeps the original's label and weight. It is training-only.
+- **Code values are synthetic**: random strings in each platform's typical shape (character set, length, known prefix such as `IwAR` for fbclid). They are not real identifiers. This is disclosed in the report. Evaluation codes use a different seed (2026) from training codes.
 
 ### B. Recent data, both classes
 
-Adding only new phishing would teach the model that "recent-looking" means phishing. So both classes get recent URLs, in matched numbers.
+Adding only new phishing would teach the model that "recent-looking" means phishing. So both classes get recent URLs, in equal numbers.
 
-- **Phishing:** OpenPhish feed snapshots from its Git history, **1 September to 26 November 2026**. That is the window before v5's fresh set, which stays evaluation-only. Same cleaning as `scripts/fetch_openphish_history.py`: at most 3 URLs per registrable domain, none in the corpus or in any evaluation set.
-- **Legitimate:** the same number of URLs from a 2026 Common Crawl crawl, on Majestic domains not in the corpus or any evaluation set. At most 3 URLs per domain, deep links included, so query strings occur naturally (target: similar to the new phishing's query-string share).
-- Weight 1 for both. No weight search: one fixed recipe keeps the number of choices made after seeing data at zero.
-- To check before collecting: OpenPhish's community terms are non-commercial. Training a research model on the feed must be allowed under them. If it is not, B uses PhishTank or another source whose terms allow training, and this plan is amended before it is fixed.
+- **Phishing:** the last OpenPhish community-feed snapshot of each day, **1 September to 26 November 2026**, from the feed's Git history. Cleaning follows `scripts/fetch_openphish_history.py`, with the following exclusions:
+  - URLs that parse with the application's parser only;
+  - not in the original snapshot, the corpus or v5's fresh set;
+  - no registrable domain that occurs in the corpus or in v5's fresh set, so the drift test below shares no domain with training;
+  - at most 3 URLs per registrable domain.
+  - If more than **2,500** remain, a random 2,500 are kept (seed 42), so the 2020 corpus stays the majority of the training data.
+- **Legitimate:** the same number of URLs from Common Crawl **CC-MAIN-2026-39** (September 2026, inside the phishing window). Domains must be:
+  - Majestic Million domains ranked **1,001 or below**, which keeps the top-1,000 home-page probe clean;
+  - none that appear in the corpus, in any sign-in collection log, in the phishing above or in the evaluation sets;
+  - no public suffixes or shared hosting.
+  - Capture rules: HTTP 200 HTML captures on the domain itself or its `www.` host, at most 3 distinct paths per domain, taken from a randomly chosen block of the domain's index entries (seed 42).
+  - The pages are whatever the crawl fetched: home pages, articles, products, with or without query strings.
 
-## Evaluation data (all collected after this plan is fixed, never trained on)
+Labels are inferred, not checked by hand. A URL on an established domain's own host is taken as legitimate, and a URL from the feed as phishing. The same assumption applies to v4 and v5's data.
+
+## Evaluation data (never trained on)
 
 | Set | Role |
 |---|---|
-| **Fresh OpenPhish v6**: daily snapshots for 21 days starting the day after the plan is fixed, cleaned as above, also excluding all training windows | Main drift check |
-| **Fresh legitimate v6**: 2026 Common Crawl URLs **with a query string**, on Majestic domains used nowhere else | Real (not synthetic) query-string false alarms |
+| **Drift test: v5's fresh OpenPhish set** (927 URLs, 27 Nov–13 Dec 2026, rebuilt from `data/augmentation/openphish_fresh_v5.commits.csv`) | Main drift check |
+| **Fresh legitimate v6**: Common Crawl **CC-MAIN-2026-47** (November 2026) URLs **with a query string**, at most 3 per domain, on Majestic domains ranked 1,001 or below used nowhere else, target 500 | Real (not synthetic) query-string false alarms |
 | **Tracking probe**: the 24 URLs from `docs/schema_2_1_protocol.md`, kept as a permanent regression check for every future model | Click codes on known pages |
-| **Click-code invariance pairs**: every URL in the two fresh v6 sets, and the v5 sign-in pool, scored with and without each of 3 click codes (synthetic values, different seed from training) | Does adding a code change the verdict, in either class? |
-| Corpus test set, original OpenPhish (300), v5 fresh OpenPhish (927), v5 sign-in pool (397) | Comparison with v5 |
+| **Click-code invariance pairs**: every URL in the drift test, fresh legitimate v6 and the v5 sign-in pool, scored with and without each of 3 click codes (`srsltid`, `gclid`, `fbclid`) | Does adding a code change the verdict, in either class? |
+| Corpus test set, original OpenPhish (300), v5 sign-in pool (397), Majestic top 1,000 | Comparison with v5 |
 
-The 21-day collection window means the evaluation cannot run until about three weeks after the plan is fixed.
+If index failures leave fewer than 300 URLs in fresh legitimate v6, the run stops and the shortfall is reported. The limit is not lowered.
+
+### Change from the draft
+
+The draft waited 21 days after fixing the plan to collect a new drift test set. To finish within the paper's timeline, v5's fresh set is used instead. It was never trained on, and it postdates every training URL. But it is **not untouched**: it was used to evaluate v5 and schema 2.1.0, and it is how the drift was found. No v6 setting is chosen by looking at it. All settings are fixed above, and there is no search. This is reported as a limitation.
 
 ## Deployment rule
 
-The comparison is with **deployed v5** (5.0.0, rebuilt exactly as `scripts/evaluate_schema21.py` does; the gate is reproducing t37). The candidate is **A + B together**. v6 replaces v5 only if **all** of these hold at threshold 0.5:
+The comparison is with **deployed v5** (5.0.0), rebuilt exactly as `scripts/evaluate_schema21.py` does. The gate is reproducing t37; if it fails, the run stops. The candidate is **A + B together**. v6 replaces v5 only if **all** of these hold at threshold 0.5:
 
 1. **Tracking probe:** at most 2 of the 24 URLs flagged (v5: 24).
-2. **Invariance, legitimate:** adding a click code flips the verdict to phishing on at most 5% of legitimate URLs (fresh legitimate v6 and v5 sign-in pool, pooled).
-3. **Invariance, phishing:** recall on fresh OpenPhish v6 *with* a click code appended is at most 0.02 below recall *without* one. Adding a code must not hide phishing, which is what sank schema 2.1.0.
-4. **Drift:** recall on fresh OpenPhish v6 rises by at least 5 points, with non-overlapping 95% Wilson intervals.
+2. **Invariance, legitimate:** adding a click code flips the verdict to phishing on at most 5% of the (URL, code) pairs on legitimate URLs. The legitimate URLs are fresh legitimate v6 and the v5 sign-in pool, pooled; pairs are only counted where the URL alone is not flagged.
+3. **Invariance, phishing:** recall on the drift test *with* a click code appended (all three codes, pooled) is at most 0.02 below recall *without* one. Adding a code must not hide phishing, which is what sank schema 2.1.0.
+4. **Drift:** recall on the drift test rises by at least 5 points, with non-overlapping 95% Wilson intervals.
 5. **No regression on old data:** corpus test PR-AUC falls by at most 0.01. Corpus test recall falls by at most 0.02. Original OpenPhish recall falls by at most 0.03. These are v4's and v5's limits, unchanged.
 6. **Sign-in pages:** FPR on the v5 sign-in pool rises by at most 3 points.
-7. **Real query strings:** FPR on fresh legitimate v6 does not rise above v5's (point estimate).
+7. **Real query strings:** FPR on fresh legitimate v6 is not above v5's (point estimate).
 
-**One fallback, declared now.** If A + B fails, **A alone** is assessed once under conditions 1–3 and 5–7. For A alone, condition 4 becomes "fresh OpenPhish v6 recall falls by at most 0.03". Nothing else is tried. If both fail, v5 stays deployed and the result is reported as it is. A and B are also each trained alone for attribution, and reported whatever the outcome. They are not candidates beyond the one fallback.
+**One fallback, declared now.** If A + B fails, **A alone** is assessed once under conditions 1–3 and 5–7. For A alone, condition 4 becomes "drift-test recall falls by at most 0.03". Nothing else is tried. If both fail, v5 stays deployed and the result is reported as it is. B alone is also trained, for attribution only. All three models are reported whatever the outcome.
 
-Also reported, without being conditions: Majestic top-1,000 home-page FPR, recall on phishing with sign-in vocabulary, calibration, and the fresh v5 set (927).
+Also reported, without being conditions: Majestic top-1,000 home-page FPR, recall on phishing with sign-in vocabulary, and calibration.
+
+## Data terms
+
+OpenPhish community feed: non-commercial use only. The terms allow academic, independent or personal research and forbid passing the feed's data to third parties. They do not mention model training. Raw feed URLs are therefore never committed (only the commit lists that rebuild them) and never shown by the application. The report cites OpenPhish (www.openphish.com) with access dates. Common Crawl URLs are used under its terms of use. Majestic Million under CC BY 3.0.
 
 ## If v6 is accepted
 
-Refit on everything the candidate trained on, using the whole corpus, as for v3 and v5. Export as model version 6.0.0 with schema 2.0.0. Pass the backend validator. Then reassess the app's click-code note on the tracking probe and the invariance pairs: keep it, reword it, or retire it.
+Refit on everything the accepted candidate trained on, using the whole corpus, as for v3 and v5. Export as model version 6.0.0 with schema 2.0.0. Pass the backend validator. Then reassess the app's click-code note on the tracking probe and the invariance pairs: keep it, reword it, or retire it.
