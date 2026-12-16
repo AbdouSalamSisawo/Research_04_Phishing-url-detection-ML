@@ -1,0 +1,4 @@
+model,configurations,tuning_pr_auc,best
+tuned MLP,40,0.9334137915788521,"{""activation"": ""relu"", ""alpha"": 0.0005110120656497165, ""batch_size"": 64, ""hidden_layer_sizes"": [64], ""learning_rate_init"": 0.0008735065275424839}"
+character n-gram logistic regression,12,0.9573565942472981,"{""n"": 4, ""C"": 100}"
+character CNN,30,0.9506621075642153,"{""lr"": 0.001, ""epochs"": 15}"

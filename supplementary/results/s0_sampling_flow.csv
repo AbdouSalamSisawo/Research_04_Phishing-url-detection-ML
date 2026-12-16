@@ -1,0 +1,32 @@
+set,step,urls
+29 Oct 2026 snapshot,loaded,300
+29 Oct 2026 snapshot,valid,300
+29 Oct 2026 snapshot,no label conflict,300
+29 Oct 2026 snapshot,unique,297
+29 Oct 2026 snapshot,not a corpus domain,255
+1 Sep to 26 Nov 2026,loaded,2500
+1 Sep to 26 Nov 2026,valid,2500
+1 Sep to 26 Nov 2026,no label conflict,2500
+1 Sep to 26 Nov 2026,unique,2488
+1 Sep to 26 Nov 2026,not a corpus domain,2488
+27 Nov to 13 Dec 2026,loaded,927
+27 Nov to 13 Dec 2026,valid,927
+27 Nov to 13 Dec 2026,no label conflict,927
+27 Nov to 13 Dec 2026,unique,925
+27 Nov to 13 Dec 2026,not a corpus domain,925
+PhreshPhish test,loaded,168060
+PhreshPhish test,valid,168049
+PhreshPhish test,no label conflict,168049
+PhreshPhish test,unique,167048
+PhreshPhish test,not a corpus domain,139486
+PhreshPhish test,at most 3 per domain and class,82608
+PhreshPhish test,final: legitimate (domains 42020),53500
+PhreshPhish test,final: phishing (domains 21506),29108
+PhiUSIIL,loaded,235795
+PhiUSIIL,valid,235787
+PhiUSIIL,no label conflict,235785
+PhiUSIIL,unique,233731
+PhiUSIIL,not a corpus domain,205913
+PhiUSIIL,at most 3 per domain and class,176222
+PhiUSIIL,final: legitimate (domains 125888),127092
+PhiUSIIL,final: phishing (domains 42445),49130

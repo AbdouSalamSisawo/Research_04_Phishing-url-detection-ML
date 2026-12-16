@@ -1,0 +1,37 @@
+dataset,model,metric,estimate,ci_low,ci_high
+corpus test set,v3,roc_auc,0.9504763056246699,0.9340852898133584,0.9639401420256509
+corpus test set,v3,pr_auc_balanced,0.9539973445413126,0.9383362601249852,0.9660706343226974
+corpus test set,v3,recall,0.8607863974495218,0.8280418642003136,0.8899773523456886
+corpus test set,v3,fpr,0.09238665526090675,0.06062270190293424,0.12834928846885013
+PhreshPhish test,v3,roc_auc,0.7463298335300441,0.7421100427549507,0.7505639881972593
+PhreshPhish test,v3,pr_auc_balanced,0.7546932467065606,0.7499769326392128,0.7589843081569673
+PhreshPhish test,v3,recall,0.5370344922358115,0.5301460887189817,0.5436312496646515
+PhreshPhish test,v3,fpr,0.19366355140186917,0.1900380356004225,0.19760213966806972
+PhreshPhish test,v5,roc_auc,0.7718560536397484,0.7679011325470122,0.775662664107785
+PhreshPhish test,v5,pr_auc_balanced,0.7866029172718212,0.7825346188605556,0.790522478463977
+PhreshPhish test,v5,recall,0.5300261096605744,0.5227364945589019,0.536936434649927
+PhreshPhish test,v5,fpr,0.14992523364485982,0.14666664955282194,0.15331498382506556
+PhreshPhish test,trained inside this dataset (grouped 5-fold),roc_auc,0.9668053511603455,,
+PhreshPhish test,trained inside this dataset (grouped 5-fold),pr_auc_balanced,0.9714860881585073,,
+PhreshPhish test,trained inside this dataset (grouped 5-fold),recall,0.8333868604706224,,
+PhreshPhish test,trained inside this dataset (grouped 5-fold),fpr,0.036138013644789205,,
+"corpus test set, trained on PhreshPhish test",reverse transfer,roc_auc,0.7559487068068206,,
+"corpus test set, trained on PhreshPhish test",reverse transfer,pr_auc_balanced,0.7609585473311771,,
+"corpus test set, trained on PhreshPhish test",reverse transfer,recall,0.667375132837407,,
+"corpus test set, trained on PhreshPhish test",reverse transfer,fpr,0.30367835757057315,,
+PhiUSIIL,v3,roc_auc,0.8987642978894355,0.8972244655233054,0.9005047763169536
+PhiUSIIL,v3,pr_auc_balanced,0.9015900193412163,0.9000912230044649,0.9032996584302144
+PhiUSIIL,v3,recall,0.3971097089354773,0.39225024432464883,0.40192453926511584
+PhiUSIIL,v3,fpr,0.007868315865672111,0.007326642915421146,0.00835826178517306
+PhiUSIIL,v5,roc_auc,0.9090630870387431,0.9075766437199114,0.9106607961806159
+PhiUSIIL,v5,pr_auc_balanced,0.9088631104129963,0.9074452451684183,0.9104775304000475
+PhiUSIIL,v5,recall,0.40924078974150213,0.40449458567639357,0.4141647455580788
+PhiUSIIL,v5,fpr,0.008867591980612469,0.008322370237396681,0.00943462218753735
+PhiUSIIL,trained inside this dataset (grouped 5-fold),roc_auc,0.9867740462598891,,
+PhiUSIIL,trained inside this dataset (grouped 5-fold),pr_auc_balanced,0.9911149917634798,,
+PhiUSIIL,trained inside this dataset (grouped 5-fold),recall,0.9527201567830105,,
+PhiUSIIL,trained inside this dataset (grouped 5-fold),fpr,0.0020913126245156624,,
+"corpus test set, trained on PhiUSIIL",reverse transfer,roc_auc,0.4996631906976998,,
+"corpus test set, trained on PhiUSIIL",reverse transfer,pr_auc_balanced,0.5021106663920678,,
+"corpus test set, trained on PhiUSIIL",reverse transfer,recall,0.9702444208289054,,
+"corpus test set, trained on PhiUSIIL",reverse transfer,fpr,0.8169375534644996,,
