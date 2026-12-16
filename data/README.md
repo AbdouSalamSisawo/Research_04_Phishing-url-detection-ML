@@ -38,8 +38,8 @@ v4 trained on the `train` pool at full weight and was rejected (`docs/v4_protoco
 | File (`augmentation/`) | Contents | Role |
 |---|---|---|
 | `openphish_train_v6.commits.csv` | The 87 daily OpenPhish feed commits, 1 September to 26 November 2026. The 2,500 URLs are rebuilt by `scripts/fetch_openphish_history.py` into `raw/openphish_train_v6.txt` and **not committed** (OpenPhish terms forbid passing the data on) | v6 training, phishing |
-| `recent_legit_train_v6.csv` | 2,500 URLs from 1,719 Majestic domains ranked below 1,000, Common Crawl `CC-MAIN-2026-39` (September 2026) | v6 training, legitimate |
-| `fresh_legit_eval_v6.csv` | 500 URLs **with a query string** from 511 other domains, `CC-MAIN-2026-47` (November 2026) | v6 evaluation only |
+| `recent_legit_train_v6.csv` | 2,500 URLs from 875 Majestic domains ranked below 1,000 (1,719 domains were queried), Common Crawl `CC-MAIN-2026-39` (September 2026) | v6 training, legitimate |
+| `fresh_legit_eval_v6.csv` | 500 URLs **with a query string** from 191 other domains (511 domains were queried), `CC-MAIN-2026-47` (November 2026) | v6 evaluation only |
 
 Both Common Crawl sets come from `scripts/collect_recent_legit_urls.py`. They draw from disjoint halves of the candidate domains and exclude the corpus, the sign-in collections and every OpenPhish set. Their labels are inferred from the domain, not checked by hand. v6's drift test is v5's fresh OpenPhish set (above), which shares no URL or domain with v6's training data.
 
