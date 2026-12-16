@@ -203,7 +203,9 @@ def _boosting_expected_values(model: Any, predictors: Any) -> list[np.ndarray]:
         nodes = per_iteration[0].nodes
         expected = nodes["value"].astype(float).copy()  # leaves keep their value
         counts = nodes["count"].astype(float)
-        for k in np.argsort(-nodes["depth"], kind="stable"):  # children before parents
+        # Children before parents. `depth` is unsigned: cast before negating, or the root
+        # (depth 0) sorts first and gets an expected value built from unfinished children.
+        for k in np.argsort(-nodes["depth"].astype(np.int64), kind="stable"):
             if nodes["is_leaf"][k] == 0:
                 left, right = nodes["left"][k], nodes["right"][k]
                 total = counts[left] + counts[right]

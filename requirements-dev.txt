@@ -1,3 +1,4 @@
 # Test dependencies (the pinned research environment is in requirements.txt)
 -r requirements.txt
 pytest>=8,<10
+shap==0.54.1          # reference implementation for the path attributions (tests/test_explanations.py)
