@@ -6,7 +6,8 @@ authors:
   - family-names: Sisawo
     given-names: Abdou Salam
     affiliation: "School of Computing & Informatics, Albukhary International University"
-repository-code: "https://github.com/AbdouSalamSisawo/Phishing-url-detection-ML"
+repository-code: "https://github.com/AbdouSalamSisawo/Research_04_Phishing-url-detection-ML"
+license: MIT
 version: "3.0.0"
 date-released: "2026-11-21"
 keywords:

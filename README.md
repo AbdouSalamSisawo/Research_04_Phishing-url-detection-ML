@@ -1,10 +1,11 @@
 # Lexical Phishing-URL Detection with Exact, Per-URL Explanations
 
-[![tests](https://github.com/AbdouSalamSisawo/Phishing-url-detection-ML/actions/workflows/tests.yml/badge.svg)](https://github.com/AbdouSalamSisawo/Phishing-url-detection-ML/actions/workflows/tests.yml)
+[![tests](https://github.com/AbdouSalamSisawo/Research_04_Phishing-url-detection-ML/actions/workflows/tests.yml/badge.svg)](https://github.com/AbdouSalamSisawo/Research_04_Phishing-url-detection-ML/actions/workflows/tests.yml)
 [![Python 3.12](https://img.shields.io/badge/python-3.12-3776AB?logo=python&logoColor=white)](requirements.txt)
 [![scikit-learn 1.6.1](https://img.shields.io/badge/scikit--learn-1.6.1-F7931E?logo=scikitlearn&logoColor=white)](requirements.txt)
 [![Jupyter](https://img.shields.io/badge/notebook-Jupyter-F37626?logo=jupyter&logoColor=white)](notebooks/threatlens_phishing_url_detection.ipynb)
-[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdouSalamSisawo/Phishing-url-detection-ML/blob/main/notebooks/threatlens_phishing_url_detection.ipynb)
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/AbdouSalamSisawo/Research_04_Phishing-url-detection-ML/blob/main/notebooks/threatlens_phishing_url_detection.ipynb)
+[![Code: MIT](https://img.shields.io/badge/code-MIT-green)](LICENSE)
 [![Data: CC-BY-4.0](https://img.shields.io/badge/data-CC--BY--4.0-lightgrey)](data/README.md)
 [![Test PR-AUC](https://img.shields.io/badge/test%20PR--AUC-0.945%20(0.924%E2%80%930.962)-2a78d6)](reports/tables/t16_test_metrics_with_ci.csv)
 [![Explanations](https://img.shields.io/badge/explanations-exact%20per%20URL-1baf7a)](reports/tables/t27_explanation_exactness.csv)
@@ -48,7 +49,7 @@ These are the study model's results (v3), measured on **2,110 held-out URLs from
 | Second weakness: the model flags about **80% of genuine sign-in pages**. Retraining with such pages at full weight (v4) cut this to 4.6% but lost 3.8 points of recall, past a limit fixed before training, so **v4 was rejected** | [t37](reports/v4/tables/t37_v4_deployment_rule.csv), [protocol](docs/v4_protocol.md) |
 | Adding the same pages at weight **0.15** (v5, chosen by cross-validation) cut false alarms on sign-in pages of sites ranked above 10,000, which played no part in training, from **83.6% to 19.4%**, for −0.006 PR-AUC and −1.6 points of recall. It met all five conditions fixed before training, so **v5 is deployed** | [t36](reports/v5/tables/t36_signin_checks.csv), [t37](reports/v5/tables/t37_v5_deployment_rule.csv), [protocol](docs/v5_protocol.md) |
 | v5 flags almost every legitimate link carrying a **click-tracking code** (`srsltid`, `gclid`, `fbclid`) and about **a third of real legitimate links with query strings**. Ignoring the codes at inference (schema 2.1.0) hid a real phishing link, so it was **rejected** | [t51](reports/schema21/tables/t51_schema21_deployment_rule.csv), [protocol](docs/schema_2_1_protocol.md) |
-| Retraining with code-augmented copies and **recent data** (v6) raised recall on late-2026 phishing from **69.5% to 84.1%** and cut false alarms on links with query strings from **32.4% to 11.3%**, but failed 3 of 9 pre-set conditions (sign-in false alarms +9.3 points, PR-AUC −0.011), so **v6 was rejected and v5 stays deployed** | [t61](reports/v6/tables/t61_v6_deployment_rule_AB.csv), [t63](reports/v6/tables/t63_v6_all_metrics.csv), [protocol](docs/v6_plan.md) |
+| Retraining with code-augmented copies and **recent data** (v6) raised recall on recent phishing from **69.5% to 84.1%** and cut false alarms on links with query strings from **32.4% to 11.3%**, but failed 3 of 9 pre-set conditions (sign-in false alarms +9.3 points, PR-AUC −0.011), so **v6 was rejected and v5 stays deployed** | [t61](reports/v6/tables/t61_v6_deployment_rule_AB.csv), [t63](reports/v6/tables/t63_v6_all_metrics.csv), [protocol](docs/v6_plan.md) |
 | Every version on the same evaluation sets | [t65](reports/tables/t65_model_versions.csv) |
 | 0.6 MB model; about 15 ms to score and 25 ms to explain one URL on one CPU core | [t33](reports/tables/t33_computational_cost.csv) |
 
@@ -172,7 +173,8 @@ All 17 figures are in [`reports/figures/`](reports/figures/) and all 34 tables i
 │   └── v6/                retraining with click-code copies and recent data (rejected)
 ├── scripts/               data collection and the schema 2.1.0 / v6 evaluations
 ├── artifacts/             exported model artefacts (git-ignored, written by §19)
-├── paper/                 LaTeX manuscript built from reports/
+├── supplementary/         later experiments for the manuscript: protocol, scripts, results
+├── paper/                 manuscript (Word and LaTeX) built from reports/ and supplementary/
 ├── docs/images/           workflow and protocol diagrams (scripts/make_diagrams.py)
 ├── tests/                 pytest: extractor contract, exact explanations, results consistency
 ├── requirements.txt       pinned research environment
@@ -199,7 +201,7 @@ Use the *Open in Colab* badge and run all cells. The first code cell clones this
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest                      # 42 tests; the backend-sync tests skip without a backend
+python -m pytest                      # 49 tests; the backend-sync tests skip without a backend
 ```
 
 The tests check the feature extractor's contract (57 documented features, invariance under `www.`, host case and trailing slash, no network access), that explanations reproduce `predict_proba` exactly for every deployable model family, and that the committed results are internally consistent.
@@ -222,15 +224,18 @@ With `THREATLENS_BACKEND` set, the notebook **refuses to train if the vendored m
 
 - **One feature extractor.** Training and serving use identical feature code, so train/serve skew is impossible by construction.
 - **Domain-disjoint evaluation.** No registrable domain appears in both training and test data. Random splits leak domains and inflate scores; §12 measures by how much.
-- **The test set is used once.** All model selection happens with cross-validation on the development set.
-- **Selection is pre-registered.** The rule for choosing the deployed model is stated before the results are seen (§9).
+- **Model selection uses the development set only.** The test set was scored once for the selected model, and again later as one criterion in the repair experiments (v4, v5, schema 2.1.0, v6), so those results are comparisons and not fresh estimates.
+- **Decision rules are written first.** The rules for v4, v5, schema 2.1.0 and v6 were committed before their results. The criteria of the v3 rule were too, but gradient boosting became eligible only after an earlier run had shown it in the lead.
 - **Explainability is a requirement.** The deployed model must support exact per-URL explanations (coefficient, tree-path, or log-odds tree-path decomposition for gradient boosting).
 - **Robust to free edits.** Features are computed on a canonical URL, so adding `www.` or changing the host's case cannot change a verdict (§13).
 - **Safe display.** Any phishing URL shown in the notebook is defanged (`hxxp://example[.]com`) and never visited.
 
 ## Manuscript
 
-The study is written up as a research manuscript in [`paper/`](paper/). Its tables are generated from `reports/tables/` by `paper/scripts/make_tables.py`, so the numbers in the paper are the numbers the notebook produced.
+The study is written up as a journal manuscript in [`paper/`](paper/), in Word and LaTeX. Its result tables are generated from `reports/` and `supplementary/results/`. The manuscript also reports experiments added later, described in [`supplementary/PROTOCOL.md`](supplementary/PROTOCOL.md): two external datasets, three more models, leakage over ten repetitions, and the effect of missing query strings. Where they differ from the tables above, the manuscript is the current version:
+
+- Two character-level models score higher than the study's model on this corpus (PR-AUC +0.024 and +0.019 in grouped cross-validation). The better of them has the lowest ROC-AUC of the three on both external datasets.
+- Leakage inflates PR-AUC by 0.023 on average over ten repetitions. The 0.03 above comes from one partition.
 
 ## Citation
 
@@ -240,4 +245,4 @@ If you use this work, please cite it as described in [`CITATION.cff`](CITATION.c
 
 ## Data and licences
 
-The labelled corpus is CC-BY-4.0 (`pirocheto/phishing-url` on Hugging Face). The OpenPhish community feed and the Majestic Million are used for evaluation only, under their own terms. See [data/README.md](data/README.md). No licence file has been chosen for the code in this repository yet.
+The labelled corpus is CC-BY-4.0 (`pirocheto/phishing-url` on Hugging Face). The OpenPhish community feed and the Majestic Million are used for evaluation only, under their own terms. See [data/README.md](data/README.md). The code in this repository is under the [MIT licence](LICENSE), which does not cover the data or the manuscript in `paper/`.
