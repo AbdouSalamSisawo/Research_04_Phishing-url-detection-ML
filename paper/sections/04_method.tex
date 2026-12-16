@@ -1,111 +1,64 @@
-\section{Method}
+\section{Methods}
 \label{sec:method}
+Fig.~\ref{fig:design} gives an overview of the study.
 
-\Cref{fig:workflow} shows the complete workflow. It is implemented as a single notebook that runs from top to bottom without manual steps. Every figure and table in this paper is an output of that notebook (\cref{app:reproducibility}).
-
-\begin{figure}[t]
+\begin{figure*}[t]
   \centering
-  \includegraphics[width=\linewidth]{workflow}
-  \caption{Research workflow. The numbers refer to the sections of the accompanying notebook.}
-  \label{fig:workflow}
-\end{figure}
+  \includegraphics[width=0.96\linewidth]{study_design}
+  \caption{Study design. The benchmark is split once by registrable domain. Models are tuned and compared inside the development set. The test set, the external datasets and the targeted page sets measure different things and are reported separately. Repairs change the training data or the canonical form, and each is judged by a rule fixed before its results.}
+  \label{fig:design}
+\end{figure*}
 
-\subsection{Features}
-\label{sec:method-features}
+\subsection{Canonical form and features}
+\label{sec:features}
+All models read a canonical form of the URL. Scheme and host are lower-cased, one leading \texttt{www.} label is removed, and an empty path is written as \texttt{/}. The other parts are kept. Canonicalisation is a design decision based on the benchmark: 66.8\% of its legitimate URLs but only 20.6\% of its phishing URLs start with \texttt{www.}, a label that an attacker can add or remove at no cost.
 
-\paragraph{One extractor for training and serving.}
-All 57 features come from the module that the application's API runs at inference time. The research repository keeps a verbatim copy of it, and before training the notebook checks that copy byte for byte against the application backend. The model is therefore trained on exactly the features it is served with, and train/serve skew is impossible by construction. The features are purely lexical. Computing them involves no DNS lookup, no WHOIS query and no page fetch, so the classifier can safely run on hostile input.
+The feature model uses 57 lexical features in six families: length (5), character composition (19), host structure (14), scheme, path and query (9), word statistics (5), and short curated word lists (5). No feature needs a network request. The supplementary material lists them all.
 
-\paragraph{Canonical URLs.}
-Every feature is computed on a canonical form of the URL. The canonicalisation applies only edits that never change where a URL leads: the scheme and host are lower-cased (both are case-insensitive), one leading \texttt{www.} label is removed when a real domain remains, and an empty path is written as \texttt{/}. Userinfo, port, path, query and fragment are kept verbatim. Without this step, a model can learn that \texttt{www.} means legitimate, which is the corpus artefact described in \cref{sec:data-eda}. \Cref{sec:results-robustness} measures what canonicalisation costs and what it buys.
+\subsection{Domain-grouped evaluation}
+\label{sec:protocol}
+Each URL belongs to the group of its registrable domain, or of its address if the host is an IP address. One fold of a stratified five-fold split grouped in this way is the test set: 2,110 URLs from 1,288 domains. The other 9,093 URLs from 5,168 domains form the development set, on which all tuning and comparison take place with grouped five-fold cross-validation. Registrable domains are derived with a short list of public suffixes; a check against the full Public Suffix List \cite{publicsuffix} found no domain shared between the two sets.
 
-\paragraph{Feature families.}
-For analysis and ablation, the features are grouped into six families (\cref{tab:feature-groups}; the full list is in \cref{app:features}). \emph{Length} features measure the URL and its parts. \emph{Character composition} counts dots, hyphens, digits, slashes, percent-encodings and other characters. \emph{Host structure} describes the hostname: IP hosts, subdomain depth, entropy, top-level-domain tokens out of place, and how random the main domain label looks. \emph{Scheme, path and query} covers HTTPS, embedded \texttt{http}, page extensions and home-page detection. \emph{Word statistics} summarise the words in the host and the path. \emph{Curated lexicons} use short, documented lists of URL shorteners, high-abuse top-level domains, security and urgency vocabulary, and brand tokens that appear outside the registrable domain. The lexicons produce signals that feed the model; they never decide a verdict on their own.
+The test set was scored once for the model selected in Section~\ref{sec:res-models}. However, an earlier feature set had already been evaluated on the same partition, and the repair experiments use the test set as one of several criteria. Every result after the first is therefore a comparison on data we had already used.
 
-\begin{table}[t]
-  \centering\small
-  \caption{Feature families: size, the three members with the highest test-set permutation importance (\cref{sec:results-importance}), grouped-CV PR-AUC of the selected configuration trained on the family alone, and the PR-AUC lost when the family is removed (\cref{sec:results-ablation}).}
-  \label{tab:feature-groups}
-  \input{tables/tab_feature_groups}
-\end{table}
+\subsection{Models}
+Ten candidates were compared with default settings: eight learners from scikit-learn \cite{pedregosa2011}, a rule that counts warning signs, and the majority class. Four families were then tuned by random search \cite{bergstra2012}: histogram gradient boosting \cite{friedman2001,ke2017} with 60 configurations, random forest \cite{breiman2001} and extra trees \cite{geurts2006} with 40 each, and logistic regression with 30. We tuned only these four because the final model had to give an explanation for each URL. Among them, the selection rule takes the highest mean PR-AUC in repeated cross-validation, unless logistic regression is within 0.01 of it and not significantly worse. The gradient boosting model selected in this way is called \textbf{the base model} below.
 
-\paragraph{Univariate analysis.}
-For each feature we report Cliff's $\delta$ \citep{cliff1993}, a non-parametric effect size in $[-1,1]$, where a positive value means that larger values are more typical of phishing. We use the conventional thresholds $|\delta|\ge0.147$, $0.33$ and $0.474$ for small, medium and large effects \citep{romano2006}. We also report two-sided Mann--Whitney $U$ tests \citep{mann1947}, Bonferroni-corrected for 57 comparisons, and mutual information, which also captures non-monotonic dependence.
+Three further models were added while this article was being prepared, after the test result of the base model was known. They use the same folds.
+\begin{itemize}
+  \item A multilayer perceptron on the 57 features (40 configurations).
+  \item Logistic regression on TF-IDF weights of character n-grams of the canonical URL (12 configurations; the selected one uses lengths 1 to 4).
+  \item A character-level convolutional network with the architecture of the character branch of URLNet \cite{le2018urlnet}: 32-dimensional embeddings, filter widths 3 to 6, global max pooling and one hidden layer (two learning rates, up to 15 epochs). We implemented it ourselves from the published description.
+\end{itemize}
 
-\subsection{Experimental protocol}
-\label{sec:method-protocol}
+\subsection{Metrics and statistics}
+\label{sec:stats}
+The main metric is the area under the precision-recall curve (PR-AUC), computed as average precision \cite{saito2015}. On datasets whose class ratio differs from the benchmark, the classes are reweighted to equal mass, and the result is called balanced PR-AUC. We also report ROC-AUC, and recall and false-positive rate (FPR) at the fixed threshold 0.5. No threshold was adjusted on external data.
 
-\paragraph{Domain-disjoint hold-out.}
-Each URL is assigned to a group: its registrable domain, or the literal address for IP-hosted URLs. Registrable domains are approximated with a short list of two-label public suffixes (e.g.\ \texttt{co.uk}, \texttt{com.my}) rather than the full Public Suffix List \citep{publicsuffix}. One fold of a stratified, shuffled 5-fold \texttt{StratifiedGroupKFold} (seed 42) is held out as the \textbf{test set}: 2,110 URLs from 1,288 domains, 44.6\% phishing. The remaining 9,093 URLs from 5,168 domains form the \textbf{development set}. No domain appears in both sets; the notebook asserts this, and the test suite checks it again. The test set is used \textbf{once}, for the final evaluation in \cref{sec:results-test}. \Cref{fig:protocol} summarises the protocol.
+Models are compared on three repetitions of grouped five-fold cross-validation with the corrected resampled $t$-test \cite{nadeau2003}, which accounts for the overlap of training folds, and with Holm's adjustment for multiple tests \cite{holm1979}. Intervals are 95\% percentile intervals from a bootstrap over registrable domains \cite{field2007}, because URLs from one domain are not independent. The repair experiments report Wilson intervals \cite{wilson1927}, which their decision rules specified. Calibration is measured with the Brier score and the expected calibration error (ECE) over ten bins \cite{naeini2015}.
 
-\begin{figure}[t]
-  \centering
-  \includegraphics[width=\linewidth]{evaluation_protocol}
-  \caption{Evaluation protocol. All model comparison, tuning and selection use grouped cross-validation on the development set. The leakage study and the out-of-source probes are separate analyses.}
-  \label{fig:protocol}
-\end{figure}
+To estimate leakage, the benchmark is split ten times at random and ten times by domain, five folds each, and the same model is scored under both protocols.
 
-\paragraph{Grouped cross-validation.}
-All comparison and tuning use 5-fold \texttt{StratifiedGroupKFold} on the development set, again grouped by domain. Every model is evaluated on the \emph{same} folds, so the comparisons are paired.
+\subsection{Measuring the effect of a missing query string}
+\label{sec:query-method}
+The base configuration is trained separately on the benchmark, on 20,000 URLs of PhreshPhish and on 20,000 URLs of PhiUSIIL. Each model scores the 487 legitimate links as they are, and again with the query string removed, leaving out links whose domain occurs in its training sample. The page is the same, so the paired difference in FPR is the effect of the query string on that model.
 
-\paragraph{Metrics.}
-The primary metric is PR-AUC, computed as average precision \citep{davis2006,saito2015}. It summarises the precision--recall trade-off across all thresholds and remains informative when the deployment base rate differs from the balanced corpus. As secondary metrics we report ROC-AUC, accuracy, precision, recall, specificity, F1 and the Matthews correlation coefficient (MCC) at the deployed threshold of 0.5, together with the Brier score.
+\subsection{Repair experiments and decision rules}
+\label{sec:repair-method}
+Four changes to the base model were tested one after another. Each had a written protocol with numerical limits, committed to the project repository before the results.
+\begin{itemize}
+  \item \textbf{R1}: add 772 sign-in URLs to the legitimate class at full weight, and tune again.
+  \item \textbf{R2}: add all 1,125 sign-in URLs of the training pool at a reduced weight, chosen by cross-validation from a fixed grid, with the base configuration unchanged.
+  \item \textbf{R3}: keep the model of R2 and delete known click identifiers (such as \texttt{gclid}) from the canonical URL.
+  \item \textbf{R4}: keep the setting of R2 and add (A) copies of 15\% of the training URLs of each class with a synthetic click identifier, and (B) 2,500 recent phishing URLs and 2,448 recent legitimate URLs.
+\end{itemize}
+A change was accepted only if it met every condition of its rule. The conditions required a minimum improvement on the targeted error and limited the loss elsewhere, for example to 0.01 in test PR-AUC and 2 points in test recall. Commit times are the only evidence of the order of events. Since no external registry was used, we call the rules pre-specified; they were never pre-registered. The history of the base model's selection rule is less clean. Its criteria were committed on 18 November 2026 with an earlier run on another feature set, three days before the base model was trained. The rule admits only models whose predictions can be decomposed exactly. Gradient boosting was not eligible in the earlier run, although it already had the highest cross-validated PR-AUC, and it became eligible when its decomposition was added to the software, shortly before the base model was trained. The criteria therefore predate the results, but boosting was admitted when its lead was already known. The supplementary material gives all conditions and outcomes.
 
-\subsection{Models and baselines}
-\label{sec:method-models}
-
-Two baselines anchor the comparison. The \emph{majority-class} baseline is the chance level. The \emph{red-flag rule} is a transparent heuristic of the kind an analyst might write. It counts 12 classic red flags (IP host, \texttt{@} in the URL, credentials in the URL, shortener, punycode, high-abuse TLD, executable download, brand outside the domain, urgency vocabulary, non-standard port, \texttt{//} inside the path, hexadecimal host labels) plus a flag for the absence of HTTPS. It flags a URL when the count reaches a threshold learned on the training folds by maximising balanced accuracy. Maximising F1 instead degenerates on a balanced corpus, because flagging every URL already scores F1 $\approx0.66$.
-
-Eight learners from scikit-learn 1.6.1 \citep{pedregosa2011} are compared with library-default hyperparameters: logistic regression, Gaussian naive Bayes, $k$-nearest neighbours ($k=15$), a decision tree, a multilayer perceptron (64--32 units, early stopping), a random forest \citep{breiman2001}, extra trees \citep{geurts2006} and histogram gradient boosting \citep{friedman2001,ke2017}. Logistic regression, naive Bayes, $k$-NN and the perceptron receive standardised inputs. A model counts as \emph{explainable} if the application can compute exact per-URL contributions for it (\cref{sec:method-explanations}). This holds for logistic regression, both bagged forests and gradient boosting.
-
-\subsection{Hyperparameter tuning}
-\label{sec:method-tuning}
-
-The four explainable families are tuned by randomised search \citep{bergstra2012} on the same grouped folds, maximising PR-AUC. Logistic regression gets 30 configurations, varying the regularisation strength $C\in[10^{-3},10^{3}]$ (log-uniform), the L1 or L2 penalty, and class weighting. Random forest and extra trees get 40 each, varying the number of trees, the maximum depth, the minimum leaf size, the share of features per split and class weighting. Gradient boosting gets 60 over a wider space: learning rate in $[0.02,0.3]$ (log-uniform), 200--800 iterations, 15--127 leaves per tree, maximum depth, minimum leaf size, L2 regularisation in $[10^{-4},10]$ (log-uniform), and feature subsampling. The search never touches the test set.
-
-\subsection{Statistical comparison and model selection}
-\label{sec:method-selection}
-
-A single 5-fold estimate is noisy. Each tuned model is therefore re-evaluated with $3\times5$ repeated grouped cross-validation, giving 15 paired folds. Neighbouring folds share training data, which makes a naive paired $t$-test overconfident \citep{dietterich1998}. We therefore use the corrected resampled $t$-test of \citet{nadeau2003}, which inflates the variance of the mean difference by the factor $1/k + n_{\text{test}}/n_{\text{train}}$, where $k=15$.
-
-\paragraph{Pre-registered selection rule.} The following rule was fixed before tuning:
-\begin{enumerate}
-  \item Only models with exact per-URL explanations are eligible. Explainability is a product requirement, not a tie-breaker.
-  \item Among eligible models, choose the highest mean repeated-CV PR-AUC.
-  \item If logistic regression is within 0.01 PR-AUC of that leader \emph{and} not significantly worse (corrected $p\ge0.05$), choose logistic regression, as the simplest model.
-  \item Report the \emph{explainability cost}: the PR-AUC gap between the best model overall and the selected one.
-\end{enumerate}
-
-\subsection{Exact per-URL explanations}
-\label{sec:method-explanations}
-
-For every prediction, the application shows a bias term $b$ and a contribution $\phi_j(x)$ for each feature $j$. These must reproduce the model's output exactly:
+\subsection{Attribution}
+\label{sec:attribution-method}
+For gradient boosting, the log-odds of a prediction are the sum of one leaf value per tree. Let $E_t(n)$ be the mean of the leaf values below node $n$ of tree $t$, weighted by training counts. Along the path $n_0, \ldots, n_K$ that a URL takes,
 \begin{equation}
-  \label{eq:exact}
-  g\bigl(\hat p(x)\bigr) \;=\; b + \sum_{j=1}^{57} \phi_j(x),
+  \label{eq:path}
+  v_t(n_K) = E_t(n_0) + \sum_{k=0}^{K-1} \bigl( E_t(n_{k+1}) - E_t(n_k) \bigr),
 \end{equation}
-where $g$ is the identity for bagged forests and the logit for the other two families.
-
-\paragraph{Logistic regression.} With standardised features $z_j$, $\phi_j = \beta_j z_j$ and $b$ is the intercept.
-
-\paragraph{Bagged trees.} For each tree, the probability of the leaf that $x$ reaches telescopes along its decision path $n_0\to n_1\to\dots\to n_K$: $P(n_K) = P(n_0) + \sum_{k}\bigl(P(n_{k+1})-P(n_k)\bigr)$, where $P(n)$ is the share of phishing training samples at node $n$. Each difference is attributed to the feature split on at $n_k$. Averaging over trees reproduces the forest's \texttt{predict\_proba} exactly \citep{saabas2014}.
-
-\paragraph{Gradient-boosted trees.} A binary gradient-boosting model predicts $\hat p(x)=\sigma\bigl(f(x)\bigr)$ with raw score $f(x) = f_0 + \sum_{t=1}^{T} v_t\bigl(\ell_t(x)\bigr)$, where $f_0$ is the baseline log-odds and $v_t(\ell)$ is the value of the leaf $\ell$ that $x$ reaches in tree $t$. We give every node $n$ of tree $t$ its \emph{expected} output: the training-count-weighted mean of the leaf values beneath it,
-\begin{equation}
-  \label{eq:expected}
-  E_t(n) = \frac{\sum_{\ell \in \mathrm{leaves}(n)} c_\ell\, v_t(\ell)}{\sum_{\ell \in \mathrm{leaves}(n)} c_\ell},
-\end{equation}
-where $c_\ell$ is the number of training samples at leaf $\ell$. The leaf value then telescopes along the path exactly as above, $v_t(n_K)=E_t(n_0)+\sum_k\bigl(E_t(n_{k+1})-E_t(n_k)\bigr)$. Each difference is attributed to the split feature, and $b=f_0+\sum_t E_t(\text{root}_t)$. Then $\sigma\bigl(b+\sum_j\phi_j(x)\bigr)=\hat p(x)$ holds exactly, and because each expectation is a weighted mean of its children, every feature's contribution averages to zero over the training data.
-
-Two details matter in practice. First, scikit-learn stores at each internal node of a histogram gradient-boosting tree that node's own Newton step, not an expectation over its subtree. Path differences of those stored values still sum to the right total, but the individual attributions become large and cancel each other, so they are useless as explanations. \Cref{eq:expected} avoids this. Second, the application recomputes the right-hand side of \cref{eq:exact} for every request and shows model-derived contributions \emph{only} if they reproduce \texttt{predict\_proba} to within $10^{-6}$; otherwise it says that no exact explanation is available. The decomposition is the Saabas path attribution, not a Shapley-value attribution. It is faithful to the model and cheap to compute, but it depends on the order of splits along the path \citep{lundberg2020}.
-
-\subsection{Further analyses}
-\label{sec:method-analyses}
-
-\paragraph{Uncertainty.} Test-set confidence intervals come from a \emph{cluster} bootstrap that resamples domains, not URLs (2,000 replicates; percentile intervals), because URLs from the same domain are correlated \citep{efron1993,field2007}. Proportions from the out-of-source probes have Wilson score intervals \citep{wilson1927}.
-
-\paragraph{Calibration.} We report the Brier score and the expected calibration error (ECE) over ten equal-width bins \citep{naeini2015,guo2017}. We also compare against isotonic recalibration \citep{zadrozny2002,niculescu2005}, fitted on the grouped development folds.
-
-\paragraph{Leakage, robustness and out-of-source probes.} These are described with their results in \cref{sec:results-leakage,sec:results-robustness,sec:results-generalisation}.
-
-\paragraph{Interpretability and ablation.} Global importance is permutation importance on the test set: the drop in PR-AUC when one feature is shuffled, over 20 repeats \citep{breiman2001,fisher2019}. Partial dependence \citep{friedman2001} shows the average effect of the top features. For the ablation, the selected configuration is retrained on the grouped development folds without each family and with each family alone. A learning curve uses the same folds.
+and each difference is credited to the feature used at $n_k$. This is the path method discussed in \cite{saabas2014,lundberg2018}. We compare our implementation with the SHAP library in two ways: with its own path method, which should agree exactly, and with TreeSHAP \cite{lundberg2020}, which answers a related but different question.

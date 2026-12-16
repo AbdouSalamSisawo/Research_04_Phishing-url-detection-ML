@@ -1,0 +1,13 @@
+\begin{tabular}{lrrrrrrl}
+\toprule
+Model & PR-AUC & Recall & Recent recall & Sign-in FPR & Query FPR & Home FPR & Outcome \\
+\midrule
+Base model & 0.945 & 86.1\% & 69.6\% & 83.6\% & 38.8\% & 0.8\% & -- \\
+\midrule
+R2 & 0.939 & 84.5\% & 69.5\% & 19.4\% & 32.4\% & 0.8\% & accepted \\
+R3 & 0.938 & 84.4\% & 69.5\% & 19.4\% & -- & 0.8\% & rejected \\
+R4, A only & 0.934 & 83.1\% & 66.6\% & 17.6\% & 22.4\% & 0.6\% & rejected \\
+R4, B only & 0.929 & 85.1\% & 84.7\% & 28.5\% & 10.1\% & 6.4\% & not a candidate \\
+R4, A and B & 0.928 & 85.9\% & 84.1\% & 28.7\% & 11.3\% & 6.6\% & rejected \\
+\bottomrule
+\end{tabular}

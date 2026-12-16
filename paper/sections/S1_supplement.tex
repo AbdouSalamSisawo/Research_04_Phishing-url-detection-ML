@@ -1,0 +1,74 @@
+\section{Repair rules and outcomes}
+Each table gives the conditions of one rule as fixed before the results. The reference is the model that the change would replace. Rates and scores are fractions. The October snapshot has 300 phishing URLs from 29 October 2026 and is used here without removing benchmark domains, as the rules specified. Recent recall refers to the 927 phishing URLs of 27 November to 13 December 2026.
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{R1, sign-in pages at full weight, both models tuned again. Rejected. Its reference has its own hyperparameters and is not the base model of the article}
+  \input{tables/new_rule_r1}
+\end{table}
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{R2, sign-in pages at weight 0.15. The reference is the base model. Accepted}
+  \input{tables/new_rule_r2}
+\end{table}
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{R3, click identifiers ignored. The probe has 24 links. Rejected}
+  \input{tables/new_rule_r3}
+\end{table}
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{R4, recent data and synthetic click identifiers (A and B). Rejected}
+  \input{tables/new_rule_r4}
+\end{table}
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{R4 with synthetic click identifiers only (A), the single fallback named in advance. Rejected}
+  \input{tables/new_rule_r4a}
+\end{table}
+
+For R2 the weight was the largest value of a fixed grid (0, 0.05, 0.1, 0.15, 0.2, 0.25, 0.35, 0.5) whose cross-validated recall fell by at most 1 point and whose PR-AUC fell by at most 0.005. The synthetic identifiers of R4 follow the typical length and alphabet of each platform and are not real identifiers.
+
+\section{Models on the benchmark}
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{Ten candidates with default settings, five-fold domain-grouped cross-validation on the development set}
+  \input{tables/tab_default_models}
+\end{table}
+
+In the table above, ``exact expl.'' marks models for which the software can compute additive per-URL attributions.
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{Hyperparameters of the base model. Early stopping is off}
+  \input{tables/tab_hyperparameters}
+\end{table}
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{Feature families removed one at a time, and used alone (cross-validated PR-AUC; all features: 0.940)}
+  \input{tables/tab_ablation}
+\end{table}
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{Edits that keep the destination: share of decisions that change, by feature set. The zeros in the last row follow from canonicalisation}
+  \input{tables/tab_robustness}
+\end{table}
+
+\begin{table}[h]
+  \centering\footnotesize
+  \caption{Test errors of the base model by segment. --: fewer than 30 URLs}
+  \input{tables/tab_errors}
+\end{table}
+
+\section{Feature list}
+\label{sup:features}
+
+{\footnotesize
+\input{tables/tab_feature_list}
+}

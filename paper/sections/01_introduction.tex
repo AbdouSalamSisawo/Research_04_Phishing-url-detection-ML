@@ -1,35 +1,29 @@
 \section{Introduction}
 \label{sec:introduction}
 
-Phishing remains one of the most common ways attackers obtain credentials and payment data. Almost every phishing campaign depends on a link: a victim is persuaded to open a URL that leads to a page imitating a service they trust. Phishing pages are also short-lived. Many campaigns attract most of their victims within hours of going live, often before the URL appears on a blocklist \citep{oest2020}. A detector that works on previously unseen URLs is therefore valuable, and so is one that can answer \emph{before} the link is opened.
+\IEEEPARstart{P}{hishing} depends on a link. A victim is persuaded to open a URL that leads to a page imitating a service they trust, and many campaigns reach most of their victims within hours, often before any blocklist contains the address \cite{oest2020}. A classifier that reads only the URL string can answer before the page is opened. It contacts nobody, works on a domain registered minutes ago, and costs almost nothing to run. Lexical detectors have been studied on these grounds for almost two decades \cite{garera2007,ma2009,sahoo2017}, and recent papers report accuracies near 99\% \cite{anitha2026,sruthi2025}.
 
-Detectors broadly fall into three groups: blocklists and reputation services, content-based classifiers that fetch and analyse the destination page \citep{whittaker2010}, and lexical classifiers that look only at the URL string \citep{garera2007,ma2009}. Lexical classifiers have practical advantages that matter in a user-facing tool. They never contact the destination, so checking a link cannot alert the attacker, trigger a drive-by download or expose the user's network to server-side request forgery. They reveal nothing to a third party about what the user is checking. They work on domains registered minutes ago. They are also cheap enough to run on every request. Their limitation is equally clear: a URL string carries less evidence than the page behind it.
+Scores of this kind describe a model on a dataset. A phishing dataset is assembled from at least two sources: phishing URLs come from a feed of reported attacks, and legitimate URLs come from somewhere else, such as a crawl or a list of popular sites. Whatever differs between the two sources also separates the two classes, whether or not it has anything to do with phishing, and a flexible model will use it. This is shortcut learning \cite{geirhos2020}, and it resembles the dataset bias described for image recognition \cite{torralba2011}. Recent studies have found it in phishing data. Seven formatting features are enough to separate one popular corpus almost perfectly \cite{butt2026}, classifiers given only nuisance features remain far better than chance \cite{hussain2027}, and models with 99\% accuracy on their own data drop to about 65\% on real queries \cite{tsai2022}.
 
-This paper reports the study behind the classifier of ThreatLens AI, a web application that analyses a submitted URL, explains \emph{why} it received its classification, and gives proportionate safety guidance. Two product requirements shape the study, and both are unusual in the literature:
+So we know that shortcuts exist. Less is known about which collection choices cause which errors, how large each effect is once the dependence between URLs of the same site is taken into account, and what happens when someone tries to repair a shortcut by adding the missing data. Adding data is the usual remedy, so the last question matters in practice.
 
-\begin{enumerate}[label=(\roman*)]
-  \item \textbf{Exact explanations.} Every prediction shown to a user must come with per-feature contributions that reproduce the model's output \emph{exactly}, not an approximation fitted after the fact \citep{rudin2019}. That requirement normally restricts the choice to linear models or bagged trees. We remove the restriction for gradient-boosted trees.
-  \item \textbf{Invariance to free edits.} Editing a link without changing its destination, for example adding \texttt{www.}, changing the host's letter case or adding a trailing slash, must not change the verdict. An attacker can make these edits for free.
-\end{enumerate}
+We study them on the benchmark of Hannousse and Yahiouche \cite{hannousse2021}, two independently built datasets, recent phishing from a public feed, and four sets of legitimate pages chosen to expose one gap each. The detector under study is a gradient-boosted tree model on 57 lexical features. We follow it through four attempts at repair, each judged by a rule that was written down before its results existed.
 
-A third concern is methodological. URL corpora contain many URLs per registrable domain. When training and test sets share domains, a model can score well by memorising domains rather than learning what phishing URLs look like \citep{kaufman2012,arp2022}. A deployed scanner meets mostly \emph{new} domains, so we evaluate on domains the model never saw and measure how much the more common protocols overstate performance.
-
-\paragraph{Research questions.} We address six questions:
-\begin{description}[leftmargin=3.2em,style=nextline]
-  \item[\RQ{1}] How accurately can phishing URLs be detected from the URL string alone, with no page fetch and no reputation lookup?
-  \item[\RQ{2}] Which model family performs best, and what does requiring \emph{exact} per-URL explanations cost in accuracy?
-  \item[\RQ{3}] How much do random train/test splits overestimate performance compared with domain-disjoint splits?
-  \item[\RQ{4}] Does the model generalise to phishing and legitimate URLs from sources it never saw?
-  \item[\RQ{5}] Which lexical signals drive the predictions, and where does the model fail?
-  \item[\RQ{6}] Are predictions stable under edits that do not change where a link leads?
+We address four research questions.
+\begin{description}
+  \item[\RQ{1}] How much does overlap of registrable domains between training and evaluation data inflate measured performance, for a feature model and for a character model?
+  \item[\RQ{2}] Which differences in how the two classes were collected does a lexical model pick up, and what errors do they cause on legitimate pages?
+  \item[\RQ{3}] Does performance on the benchmark carry over to other datasets and to recent phishing?
+  \item[\RQ{4}] Can targeted training data repair the errors without creating new ones?
 \end{description}
 
-\paragraph{Contributions.}
+The contributions are as follows.
 \begin{itemize}
-  \item A complete, reproducible study, from raw public data with checksum-verified provenance to a deployed model. It uses domain-disjoint evaluation, a model-selection rule fixed before tuning, corrected significance tests and confidence intervals that respect domain clustering (\cref{sec:data,sec:method}).
-  \item An exact decision-path decomposition for histogram gradient boosting in log-odds space. It assigns every internal node its \emph{expected} output instead of the stored Newton step, so attributions do not grow large and cancel each other. As a result, the most accurate model family is also exactly explainable, and the cost of explainability is zero (\cref{sec:method-explanations,sec:results-selection}).
-  \item Evidence of a \texttt{www.} crawl artefact in a widely used benchmark corpus. Without canonicalisation it makes a quarter of decisions flip under a free edit. Canonical features remove the effect for 0.006 of grouped-CV PR-AUC (\cref{sec:results-robustness}).
-  \item A measurement of how much random and official splits inflate scores on this corpus (about 0.03 PR-AUC), together with out-of-source probes and an error analysis that identifies short look-alike domains as the main open problem (\cref{sec:results-leakage,sec:results-generalisation,sec:results-errors}).
+  \item A measurement of domain leakage on a widely used benchmark, repeated over ten partitions for a feature model and a character model (Section~\ref{sec:res-leakage}).
+  \item Evidence that three public corpora share the same gap: their legitimate URLs rarely contain a query string. In one corpus the dataset's own privacy cleaning produced the gap. Removing the query string from real legitimate links shows how many false alarms it causes (Section~\ref{sec:res-gaps}).
+  \item A transfer test on two external datasets in which the model that leads on the benchmark is the weakest of three (Section~\ref{sec:res-transfer}).
+  \item A report of four repair attempts under rules fixed in advance, of which one passed and three failed. The two failed retrainings reduced the errors they targeted and raised others (Section~\ref{sec:res-repair}).
+  \item Two practical warnings: recall on recent phishing depends strongly on how the feed is sampled, and an explanation can pass an additivity check while its attributions are wrong (Sections~\ref{sec:res-recent} and~\ref{sec:res-attribution}).
 \end{itemize}
 
-The remainder of the paper is organised as follows. \Cref{sec:related} reviews related work. \Cref{sec:data} describes the data, and \cref{sec:method} the features, protocol, models and explanation method. \Cref{sec:results-selection,sec:results-reliability,sec:results-analysis} answer the research questions. \Cref{sec:discussion} discusses implications and threats to validity, and \cref{sec:conclusion} concludes.
+We make no claim to a better detector than the published ones, because the scores of different studies cannot be compared, for reasons that are the subject of this paper. Section~\ref{sec:related} reviews related work, Sections~\ref{sec:data} and~\ref{sec:method} describe data and methods, Section~\ref{sec:results} gives the results, and Section~\ref{sec:discussion} discusses their meaning and limits.

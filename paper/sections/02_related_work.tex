@@ -1,14 +1,37 @@
 \section{Related work}
 \label{sec:related}
 
-\paragraph{Lexical URL classification.}
-Learning to recognise malicious URLs from the URL string has a long history. \citet{garera2007} showed that a small set of structural features (obfuscation of the host, suspicious tokens, page-rank-style reputation) separates many phishing URLs from legitimate ones. \citet{ma2009} combined lexical and host-based features in a large-scale classifier and argued for learned models over static blocklists. Later work refined the lexical feature space and studied its robustness \citep{verma2015}, compared classical learners on large URL collections \citep{sahingoz2019}, and replaced hand-crafted features with character-level recurrent or convolutional representations \citep{bahnsen2017,le2018urlnet}. \citet{sahoo2017} survey the area. Our feature set follows the hand-crafted tradition on purpose. Every feature has a plain-language meaning that the application can show to a non-expert, and exact explanations need features that a person can read.
+\subsection{Lexical detection}
+Garera et al. \cite{garera2007} separated phishing from legitimate URLs with a small set of structural features, and Ma et al. \cite{ma2009} trained classifiers on lexical and host-based features at scale. Later studies refined the features and tested their robustness \cite{verma2015}, compared classical learners \cite{sahingoz2019}, and learned representations directly from characters with recurrent \cite{bahnsen2017} and convolutional networks \cite{le2018urlnet}. Recent methods include a Siamese network on URL pairs \cite{sruthi2025}, a Markov decision process combined with nearest neighbours \cite{anitha2026}, training on generated adversarial URLs \cite{zhang2026}, the fusion of several calibrated experts \cite{hussain2027}, and tools that make such studies easier to repeat \cite{dam2026}. Others add the page content \cite{jiang2025} or combine classical and deep models on custom threat data \cite{bhanuprasad2026}.
 
-\paragraph{Benchmarks and evaluation practice.}
-Comparisons in this area are hard because studies use different, often private, datasets. \citet{hannousse2021} assembled a public, balanced benchmark with URLs, page content and external features, and evaluated many feature subsets and learners on it. We use the URLs and labels of that corpus but recompute all features ourselves. A recurring problem in security ML is optimistic evaluation: leakage between training and test data \citep{kaufman2012,kapoor2023}, unrealistic base rates \citep{axelsson2000}, and sampling bias are among the pitfalls catalogued by \citet{arp2022}. For URL data, a natural source of leakage is the registrable domain. Many URLs share one, so a random split puts the same site on both sides. We quantify this effect on a public corpus and evaluate with splits grouped by domain throughout.
+\subsection{How these detectors are evaluated}
+Table~\ref{tab:prior} compares the evaluation designs of the studies closest to ours. High scores usually come with random splits. Where the split is grouped by registered domain, as in \cite{hussain2027}, scores are lower and vary mostly with the target dataset. The term ``cross-domain'' also has more than one meaning: in \cite{sruthi2025} it refers to unseen industry sectors, while here a domain is a registrable domain name.
 
-\paragraph{Explainability.}
-Post-hoc, model-agnostic explainers such as LIME \citep{ribeiro2016} and SHAP \citep{lundberg2017} approximate a model locally or average over feature coalitions. For tree ensembles, TreeSHAP computes Shapley values exactly but at a cost that grows with tree depth \citep{lundberg2020}. The simpler decision-path decomposition, as implemented in \texttt{treeinterpreter} \citep{saabas2014}, attributes the change in a node's value along the decision path to the feature split on. It is exact by construction for bagged trees in probability space. \citet{rudin2019} argues that high-stakes decisions should rely on explanations that are faithful to the model rather than approximations of it. We follow that position and extend the path decomposition to gradient-boosted trees in log-odds space (\cref{sec:method-explanations}).
+\begin{table*}[t]
+  \centering
+  \caption{Evaluation design of related studies. Scores are as reported and are not comparable across rows, because data, features, class balance and splits differ.}
+  \label{tab:prior}
+  \footnotesize
+  \begin{tabular}{lp{3.3cm}p{3.6cm}p{3.5cm}p{4.2cm}}
+    \toprule
+    Study & Input & Evaluation split & Reported result & Main limit for our questions \\
+    \midrule
+    Anitha et al. \cite{anitha2026} & URL, page and domain-record features & 70/15/15; grouping by domain not described & Accuracy 99.0\% & No test on other data \\
+    Sruthi and Manohar Naik \cite{sruthi2025} & URL pairs & 80/20; also unseen sectors & Accuracy 99.7\%; 96.4\% on unseen sectors & Domain overlap not measured \\
+    Zhang et al. \cite{zhang2026} & URL & Later and adversarial URLs & Accuracy 99.1\%; 64.1\% at 50\% adversarial URLs before retraining & Studies attacks, not collection \\
+    Hussain et al. \cite{hussain2027} & URL & Grouped by registered domain; 24 source-target pairs & ROC-AUC 0.962 & Does not isolate the gap behind each error \\
+    Butt et al. \cite{butt2026} & URL & Random at URL level; two corpora & Macro-F1 0.999 within, 0.147 across & Domains not separated; no character model \\
+    Tsai et al. \cite{tsai2022} & URL & Real queries & Accuracy about 99\% to 65\% & Cause of the drop not decomposed \\
+    \midrule
+    This study & URL & Grouped by registrable domain; two external corpora; recent feed; targeted legitimate pages & See Section~\ref{sec:results} & See Section~\ref{sec:threats} \\
+    \bottomrule
+  \end{tabular}
+\end{table*}
 
-\paragraph{Robustness and look-alike domains.}
-Attackers adapt URLs to evade detectors. Realistic attackers make cheap, problem-space edits rather than gradient-based perturbations \citep{apruzzese2023}. We test a narrow but important class of such edits: those that do not change the destination at all. Domain look-alikes are a separate family of evasions, including typosquatting \citep{szurdi2014} and combosquatting \citep{kintis2017}. They are the main failure mode we observe, and brand-similarity features designed for them are a natural next step.
+Leakage between training and test data is among the most common faults in applied machine learning \cite{kaufman2012,kapoor2023} and in security work in particular \cite{arp2022}, where bias across time and space has been measured for malware \cite{pendlebury2019}. For phishing pages, the creators of PhreshPhish designed their test split to limit leakage and to use realistic base rates \cite{dalton2025}. For domain names observed in certificate logs, about two thirds of naive accuracy has been traced to how the corpus was built \cite{karthikeyan2026}.
+
+\subsection{Bias in phishing datasets}
+Butt et al. \cite{butt2026} audited the PhiUSIIL corpus \cite{prasad2024} and found that every legitimate URL in it starts with \texttt{https://www.} and has no path. Mia et al. \cite{mia2024} showed that the features a model relies on change from one dataset to another, and Sabir et al. \cite{sabir2024} that URL detectors are unreliable under realistic edits. S\'anchez-Paniagua et al. \cite{sanchez2022} argued that using home pages as the legitimate class gives a false picture, and collected login URLs instead. Proposed remedies include debiased training \cite{tsai2022}, domain adaptation \cite{rashid2024} and careful construction of page datasets \cite{kulkarni2024}. Our study differs in that it ties individual gaps to individual errors with targeted test sets, and reports what repairs cost, including those that failed.
+
+\subsection{Explaining tree ensembles}
+Path attribution assigns the change in expected output at each split of a decision path to the feature used there \cite{saabas2014}. Lundberg et al. \cite{lundberg2018} described this method for tree ensembles in general, noted that its contributions sum to the model output, and showed that it can be inconsistent. TreeSHAP computes Shapley values for the same models \cite{lundberg2020}. Both are available in the SHAP library \cite{lundberg2017}. We use path attribution only as an analysis tool.

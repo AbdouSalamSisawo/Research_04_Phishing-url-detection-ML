@@ -1,0 +1,15 @@
+\begin{tabular}{p{7.2cm}rrp{3.6cm}l}
+\toprule
+Condition & Reference & Changed & Limit & Met \\
+\midrule
+1. tracking probe flagged (of 24) & 23 & 3 & $\le$ 2 & \textbf{no} \\
+2. invariance, legitimate: flip rate & 0.837 & 0.095 & $\le$ 0.05 & \textbf{no} \\
+3. invariance, phishing: recall with code minus without & -- & 0.017 & $\ge$ -0.02 & yes \\
+4. recent recall (fallback: may fall $\le$ 0.03) & 0.695 & 0.666 & $\ge$ -0.03 & yes \\
+5a. corpus test PR-AUC & 0.939 & 0.934 & $\ge$ -0.01 & yes \\
+5b. corpus test recall & 0.845 & 0.831 & $\ge$ -0.02 & yes \\
+5c. October snapshot recall & 0.900 & 0.867 & $\ge$ -0.03 & \textbf{no} \\
+6. sign-in FPR, test pool & 0.194 & 0.176 & $\le$ +0.03 & yes \\
+7. FPR, links with query strings & 0.324 & 0.224 & $\le$ reference & yes \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,19 @@
+\begin{tabular}{llrrrr}
+\toprule
+Evaluated on & Model & ROC-AUC & Balanced PR-AUC (95\% CI) & Recall & FPR \\
+\midrule
+Benchmark test & Base model & 0.950 & 0.954 (0.938--0.966) & 86.1\% & 9.2\% \\
+ & Character n-grams & 0.975 & 0.977 (0.968--0.984) & 86.8\% & 4.3\% \\
+ & Character CNN & 0.970 & 0.972 (0.962--0.981) & 85.0\% & 4.8\% \\
+\midrule
+PhreshPhish & Base model & 0.746 & 0.755 (0.750--0.759) & 53.7\% & 19.4\% \\
+ & Character n-grams & 0.728 & 0.735 (0.731--0.740) & 48.7\% & 15.9\% \\
+ & Character CNN & 0.808 & 0.796 (0.792--0.800) & 54.4\% & 15.2\% \\
+ & Base configuration, trained on this dataset & 0.967 & 0.971 & 83.3\% & 3.6\% \\
+\midrule
+PhiUSIIL & Base model & 0.899 & 0.902 (0.900--0.903) & 39.7\% & 0.8\% \\
+ & Character n-grams & 0.833 & 0.855 (0.853--0.857) & 36.3\% & 1.5\% \\
+ & Character CNN & 0.844 & 0.866 (0.864--0.868) & 36.0\% & 1.1\% \\
+ & Base configuration, trained on this dataset & 0.987 & 0.991 & 95.3\% & 0.2\% \\
+\bottomrule
+\end{tabular}

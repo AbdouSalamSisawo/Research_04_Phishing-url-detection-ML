@@ -1,0 +1,45 @@
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{What the benchmark score measures}
+The base model performs well on unseen domains of the benchmark and poorly on PhreshPhish, and both results are correct. The first says how well the model separates the two sources that form the benchmark; the second shows how little of that separation is specific to phishing. Grouping by domain removes one form of optimism, but it cannot remove a difference in format that runs through every domain of a class.
+
+The same holds when models are compared. Anyone choosing a model by its benchmark score would take the n-gram model, with a clear and statistically supported lead under domain-grouped splits. On both external datasets it would have been the wrong choice among the three. A lead on one corpus may partly be a better fit to how that corpus was collected.
+
+The query-string result shows how easily such a difference arises. Removing parameters from benign URLs protects the people whose browsing produced them, and the dataset's authors documented it. Once the labels are attached, the same step makes the presence of a query string almost proof of phishing. Applying a cleaning step to both classes, or replacing parameter values and keeping their names, would protect privacy without marking the class. We know of no earlier report of this effect on lexical detectors, though our search was targeted and not exhaustive.
+
+\subsection{Why repairs move errors}
+Adding the missing pages worked in the narrow sense each time, since the targeted error fell. The cost appeared on pages that resemble the added ones. A genuine and a forged sign-in page can have nearly the same words in their URLs. What separates them is who controls the domain, which the string does not say. Recent phishing consists to a large part of bare home pages, so a model that learns to detect them starts to flag legitimate home pages. In both cases the data can only move the boundary between two groups that overlap in the available features.
+
+This suggests a limit for lexical detection in general, although we tested only one model family in the repairs. Further progress on these pages probably needs information about the domain, such as its age, its reputation, or its similarity to a known brand.
+
+The rules fixed in advance affected the conclusions. R4 improved two headline numbers by wide margins, and with the rule written afterwards it would have been easy to accept. The narrow failures also show a weakness of fixed limits: they ignore the uncertainty of the estimates.
+
+\subsection{Recommendations}
+For studies of lexical phishing detectors, our results support the following practices.
+\begin{itemize}
+  \item Split by registrable domain, and report the share of evaluation URLs on domains seen in training.
+  \item Report format statistics for each class: query strings, home pages, scheme and \texttt{www.}. A large difference is a warning about the corpus.
+  \item Apply every cleaning step to both classes.
+  \item Measure false alarms on legitimate pages the corpus lacks, at least on sign-in pages and links with query strings. Popular home pages are the easy case.
+  \item State the sampling rule of any phishing feed, including a cap per domain.
+  \item Compare attributions with a reference implementation, since additivity does not validate them.
+\end{itemize}
+
+\subsection{Limitations}
+\label{sec:threats}
+All labels are inherited from the sources. The targeted legitimate pages are labelled by the standing of their domain, and some sign-in URLs are account pages. Phishing hosted on reputable domains would be mislabelled.
+
+The test set was used for more than one decision, and the three added models, the external datasets and the query-string experiment came after the main results were known. The query-string experiment was suggested by the format statistics and is exploratory, although its effect is large. Gradient boosting became eligible for selection only after an earlier run had shown it in the lead (Section~\ref{sec:repair-method}).
+
+The benchmark dates from about 2020 and has 11,203 URLs. Only the base configuration was retrained on the external datasets, with 20,000 URLs each and without tuning. The convolutional network is our own implementation of a published architecture and may perform below the original. Methods that read the page or query reputation services are outside the scope.
+
+Recent phishing comes from a single feed, whose reporting policy we cannot observe. The query-string links come from one crawl and 185 domains.
+
+We also did not study attackers who adapt to the model. Realistic attackers choose cheap changes \cite{apruzzese2023}, and the gaps described here, such as short domains without suspicious words, are available to them at no cost.
+
+\section{Conclusion}
+\label{sec:conclusion}
+A lexical phishing detector learns what separates the two collections it was trained on. On a widely used benchmark, part of that is the overlap of domains, part is format, and only part transfers. The model with the best benchmark score was not the best on other data. Legitimate URLs without query strings, a gap shared by three public corpora, are enough to make a model flag nearly every legitimate link that has one. Adding data repaired the errors it targeted, but in most attempts it raised others, and only one of four repairs passed the rule set for it.
+
+We recommend that such detectors be reported with domain-grouped splits, format statistics for each class, and tests on the legitimate pages that the training corpus lacks. Future work should build corpora in which both classes pass through the same collection and cleaning, and should test whether information about the domain resolves the overlap that remains between genuine and forged pages.

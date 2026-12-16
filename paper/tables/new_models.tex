@@ -1,0 +1,14 @@
+\begin{tabular}{llrrrrrr}
+\toprule
+Model & Input & CV PR-AUC & $\Delta$ base & $p$ & Test PR-AUC & Test recall & Test FPR \\
+\midrule
+Gradient boosting (base) & 57 features & 0.932 $\pm$ 0.029 & -- & -- & 0.945 & 86.1\% & 9.2\% \\
+Random forest & 57 features & 0.925 $\pm$ 0.033 & $-$0.007 & 0.047 & 0.945 & 86.7\% & 10.5\% \\
+Extra trees & 57 features & 0.920 $\pm$ 0.033 & $-$0.011 & 0.029 & 0.942 & 87.0\% & 10.4\% \\
+Logistic regression & 57 features & 0.901 $\pm$ 0.042 & $-$0.030 & 0.016 & 0.918 & 76.5\% & 9.3\% \\
+\midrule
+Multilayer perceptron & 57 features & 0.928 $\pm$ 0.032 & $-$0.004 & 0.255 & 0.937 & 84.6\% & 9.6\% \\
+Character n-grams & characters & 0.956 $\pm$ 0.021 & +0.024 & 0.015 & 0.972 & 86.8\% & 4.3\% \\
+Character CNN & characters & 0.951 $\pm$ 0.021 & +0.019 & 0.015 & 0.969 & 85.8\% & 5.5\% \\
+\bottomrule
+\end{tabular}

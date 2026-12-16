@@ -1,68 +1,45 @@
-% Lexical phishing-URL detection with exact, per-URL explanations
-% Build: latexmk -pdf main.tex   (from this folder; see README.md)
-\documentclass[11pt,a4paper]{article}
+% Data-collection shortcuts in lexical phishing URL detection
+% Generic IEEE journal format (IEEEtran, journal mode). Build: latexmk -pdf main.tex
+% Some journals, IEEE Access among them, require their own template at submission.
+\documentclass[journal]{IEEEtran}
 
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
-\usepackage{lmodern}
-\usepackage{microtype}
-\usepackage[margin=2.5cm]{geometry}
 \usepackage{amsmath,amssymb}
 \usepackage{graphicx}
 \usepackage{booktabs}
 \usepackage{array}
-\usepackage{tabularx}
-\usepackage{longtable}
-\usepackage{float}
-\usepackage[font=small,labelfont=bf]{caption}
-\usepackage{xcolor}
-\usepackage{enumitem}
-\usepackage[numbers,sort&compress]{natbib}
-\usepackage[colorlinks=true,linkcolor=blue!50!black,citecolor=blue!50!black,urlcolor=blue!50!black]{hyperref}
-\usepackage[capitalise,noabbrev]{cleveref}
+\usepackage{cite}
+\usepackage{url}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
 
-\graphicspath{{../reports/figures/}{../docs/images/}}
-\setlist{itemsep=2pt,topsep=4pt}
+\graphicspath{{figures/}{../reports/figures/}}
 
-% Consistent names for things the paper refers to often
-\newcommand{\RQ}[1]{\textbf{RQ#1}}   % not \rq, which LaTeX already defines
-\newcommand{\feat}[1]{\texttt{#1}}
-\newcommand{\prauc}{PR-AUC}
-\newcommand{\hgb}{histogram gradient boosting}
+\newcommand{\RQ}[1]{\textbf{RQ#1}}
 
-\title{Lexical Phishing-URL Detection with Exact, Per-URL Explanations:\\
-Domain-Disjoint Evaluation, a Crawl Artefact, and a Deployed Classifier}
+\title{Data-Collection Shortcuts in Lexical Phishing URL Detection: Measurement and the Limits of Repair}
 
-% TODO(authors): confirm the author list, order and contact details before submission.
-\author{Abdou Salam Sisawo \and ThreatLens AI research team\\[2pt]
-\small School of Computing \& Informatics, Albukhary International University, Alor Setar, Malaysia}
+\author{Abdou Salam Sisawo, Qudrattullah Omerkhel, and Barakat Bukola Alli%
+\thanks{The authors are with the School of Computing and Informatics, Albukhary International University, Alor Setar, Kedah, Malaysia (e-mail: abdousalam.sisawo@student.aiu.edu.my; qudrattullah.omerkhel@aiu.edu.my; barakat.bukola@student.aiu.edu.my).}%
+\thanks{Corresponding author: Qudrattullah Omerkhel (ORCID: to be added).}}
 
-\date{}
+\markboth{}{Sisawo \MakeLowercase{\textit{et al.}}: Data-Collection Shortcuts in Lexical Phishing URL Detection}
 
 \begin{document}
+\bstctlcite{IEEEcontrol}
 \maketitle
 
-% --- sections (in order) ---
 \input{sections/00_abstract}
 \input{sections/01_introduction}
 \input{sections/02_related_work}
 \input{sections/03_data}
 \input{sections/04_method}
-\input{sections/05_results_selection}
-\input{sections/06_results_reliability}
-\input{sections/07_results_analysis}
-\input{sections/08_discussion}
-\input{sections/09_conclusion}
-\input{sections/10_declarations}
-% --- end sections ---
+\input{sections/05_results}
+\input{sections/06_discussion}
+\input{sections/07_back_matter}
 
-\bibliographystyle{plainnat}
+\bibliographystyle{IEEEtran}
 \bibliography{references}
-
-% --- appendices ---
-\appendix
-\input{sections/A_reproducibility}
-\input{sections/B_features}
-% --- end appendices ---
 
 \end{document}

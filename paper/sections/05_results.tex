@@ -1,0 +1,145 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Models on the benchmark}
+\label{sec:res-models}
+Table~\ref{tab:models} compares the tuned models. Among the four families tuned in the original study, gradient boosting ranks first in cross-validation, and the differences from the other three remain significant after Holm's adjustment, narrowly so for random forest ($p=0.047$). On the test set the two are tied (PR-AUC 0.945 each). We therefore do not claim that boosting is the better of the two.
+
+Both character models score higher than the base model. On the same folds, the n-gram model gains 0.024 in PR-AUC and the convolutional network 0.019 (adjusted $p=0.015$ for both). The multilayer perceptron, which reads the same 57 features, does not differ from the base model ($p=0.26$). The features therefore lose information that the characters contain, and the base model is not the strongest classifier on this benchmark. It remains the object of study because the repairs were made to it. Section~\ref{sec:res-transfer} tests whether the advantage of the character models holds on other data.
+
+\begin{table*}[t]
+  \centering
+  \caption{Tuned models on the benchmark. CV: mean and standard deviation over 15 repeated domain-grouped folds. $\Delta$ base: difference in mean CV PR-AUC from the base model. $p$: corrected resampled $t$-test against the base model, Holm-adjusted within each block of three tests. Test results are for context; the lower block was added after the test result of the base model was known. Recall and FPR at threshold 0.5.}
+  \label{tab:models}
+  \footnotesize
+  \input{tables/new_models}
+\end{table*}
+
+On the test set, the base model reaches a PR-AUC of 0.945 (95\% CI 0.924--0.962), ROC-AUC 0.950 (0.934--0.964), accuracy 0.887, precision 0.882, recall 0.861 and FPR 0.092. Its probabilities are close to the observed frequencies on this balanced set (Brier score 0.084, ECE 0.025).
+
+Its errors are not spread evenly. The model misses 41.0\% of phishing URLs in the shortest quarter of URLs and 2.8\% in the longest. Typical misses are short look-alike domains such as \texttt{hxxps://google-apps[.]cz/}, which contain nothing suspicious for a lexical model to read. Such typosquatting and combosquatting names are a known difficulty \cite{szurdi2014,kintis2017}.
+
+Table~\ref{tab:baserate} converts the test result to other shares of phishing. At 1\% phishing, fewer than one in ten alarms would be correct, the effect Axelsson described for intrusion detection \cite{axelsson2000}. The benchmark score therefore says little about use as an automatic filter.
+
+\begin{table}[t]
+  \centering
+  \caption{Expected precision of the base model by share of phishing, from its test recall and FPR}
+  \label{tab:baserate}
+  \footnotesize
+  \input{tables/new_baserate}
+\end{table}
+
+\subsection{RQ1: domain leakage}
+\label{sec:res-leakage}
+Under random splitting, 49.3\% of validation URLs come from a domain that also occurs in the training folds. The split distributed with the benchmark is similar: 48.6\% of its test URLs sit on such domains. Table~\ref{tab:leakage} gives the effect over ten repetitions.
+
+Random splitting raises the PR-AUC of the base model by 0.023 and that of the n-gram model by 0.017. Accuracy rises by 3.2 points for both. Within the random splits, the base model classifies 92.6\% of the URLs from known domains correctly and 86.5\% of the others; for the n-gram model the shares are 97.1\% and 89.5\%. The order of the two models is the same under both protocols. A single partition gave an inflation of 0.032 for the base model in our earlier analysis, which lies above the whole range found here, so one split is not enough to estimate the effect.
+
+\begin{table}[t]
+  \centering
+  \caption{Random against domain-grouped five-fold cross-validation on the benchmark, means over ten repetitions. Range: smallest and largest inflation over the repetitions.}
+  \label{tab:leakage}
+  \footnotesize
+  \input{tables/new_leakage}
+\end{table}
+
+\subsection{RQ2: what the classes differ in, and what that costs}
+\label{sec:res-gaps}
+Table~\ref{tab:gaps} shows four format properties that depend on how a URL was collected. The classes differ in all of them, and for home pages the direction changes between corpora. They are more common among legitimate URLs in the benchmark and more common among phishing URLs in PhreshPhish. A model trained on one corpus therefore learns a rule that is wrong on the other.
+
+\begin{table}[t]
+  \centering
+  \caption{Share of URLs with each format property, by dataset and class, after cleaning}
+  \label{tab:gaps}
+  \footnotesize
+  \setlength{\tabcolsep}{4pt}
+  \input{tables/new_gaps}
+\end{table}
+
+The first difference is the \texttt{www.} label. Without canonicalisation, a model trained on the 57 features changes 26.5\% of its decisions when \texttt{www.} is added or removed. Canonicalisation rules this out by construction. It costs 0.006 in cross-validated PR-AUC (0.946 to 0.940), which is the part of the score that the label had supplied.
+
+Query strings are rare among the legitimate URLs of all three corpora. Before cleaning, they occur in 3.4\%, 0.06\% and 0.0\% of legitimate URLs in the benchmark, PhreshPhish and PhiUSIIL, against 23.8\%, 24.0\% and 6.1\% of phishing URLs. The causes differ. The legitimate URLs of PhiUSIIL are all home pages. The authors of PhreshPhish report that they removed personal information from the benign class only, and that query parameters were removed for this reason \cite{dalton2025}. For the benchmark we found no documented cause.
+
+Table~\ref{tab:query} and Fig.~\ref{fig:query} show the consequence on 487 legitimate links that do have a query string. The model trained on PhreshPhish was scored on the 422 links whose domains are not in its training sample. It flags 99.8\% of them, and 3.1\% of the same links once the query string is removed. Trained on the benchmark, the corresponding rates are 38.8\% and 20.5\%. The model trained on PhiUSIIL flags nearly every link in both forms, because every legitimate URL it saw was a home page, and it separates home pages from everything else.
+
+\begin{table*}[t]
+  \centering
+  \caption{False-positive rates (95\% CI) of the base configuration trained on three corpora, on the same legitimate pages. The difference is paired: each link is scored with and without its query string. Evaluation domains that occur in a training sample are left out for that model.}
+  \label{tab:query}
+  \footnotesize
+  \input{tables/new_query}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{query_effect}
+  \caption{Effect of the query string on false alarms, by training corpus. The links in each pair differ only in the query string. Bars are 95\% domain-bootstrap intervals.}
+  \label{fig:query}
+\end{figure}
+
+Sign-in pages are another gap. Sign-in words occur in fewer than 1\% of the legitimate URLs of the benchmark and in 22.5\% of its phishing URLs. The base model flags 83.6\% of genuine sign-in pages. Its FPR on home pages is 0.7\%, so a test on popular home pages, which is common practice, would not reveal the problem. This agrees with the argument of S\'anchez-Paniagua et al. \cite{sanchez2022}.
+
+\subsection{RQ3: other datasets and recent phishing}
+\label{sec:res-transfer}
+Table~\ref{tab:transfer} shows the models on the external datasets without any adjustment. On PhreshPhish, the ROC-AUC of the base model falls from 0.950 to 0.746, its recall to 53.7\%, and its FPR rises to 19.4\%. The same configuration trained inside PhreshPhish reaches a ROC-AUC of 0.967 under domain-grouped cross-validation, so the features can separate that dataset. What fails to carry over is the rule learned from the benchmark.
+
+The loss in recall is concentrated. Half of the phishing URLs in PhreshPhish (49.5\%) are bare home pages, where recall is 22.9\%. On all other URLs it is 83.8\%, close to the benchmark. PhiUSIIL gives the same picture, with a recall of 25.3\% on home pages and 85.1\% elsewhere. The FPR of 0.8\% on PhiUSIIL is not a sign of quality, because all its legitimate URLs are home pages, the easiest legitimate pages for this model.
+
+In the opposite direction, a model trained on PhreshPhish reaches a ROC-AUC of 0.756 on the benchmark test set. Trained on PhiUSIIL it reaches 0.500, which is chance.
+
+The order of the models changes outside the benchmark. The n-gram model has the highest ROC-AUC on the benchmark test set and the lowest of the three on both external datasets. The convolutional network is the best of the three on PhreshPhish (0.808) and falls behind the base model on PhiUSIIL (0.844 against 0.899). On recent phishing, both character models detect less than the base model at threshold 0.5: in the September to November set, recall is 53.8\% for n-grams and 54.5\% for the network, against 62.7\%. On legitimate pages the differences go both ways. The n-gram model flags fewer sign-in pages (66.0\% against 83.6\%) and fewer links with query strings (29.4\% against 38.8\%), but more home pages (5.0\% against 0.7\%). All these differences from the base model have paired 95\% intervals that exclude zero. The comparison is exploratory, each model was trained once, and no correction for multiple comparisons was made.
+
+\begin{table*}[t]
+  \centering
+  \caption{Transfer without adjustment, threshold 0.5. PR-AUC is computed with both classes at equal weight. The reference rows are five-fold domain-grouped estimates inside each dataset on 20,000 URLs. The convolutional network was trained again for this table, and its small differences from Table~\ref{tab:models} come from the randomness of training.}
+  \label{tab:transfer}
+  \footnotesize
+  \input{tables/new_transfer}
+\end{table*}
+
+\subsection{Recent phishing depends on the sampling rule}
+\label{sec:res-recent}
+In an earlier analysis we compared recall of 90.7\% on the snapshot of 29 October with 69.6\% on the later set, and read the gap as change over time. Table~\ref{tab:recent} shows that this was wrong, because the two sets had been sampled differently. Nearly half of the snapshot (121 of 255 URLs) came from one hosting provider's domain, and the model detected 120 of those. With corpus domains removed and at most three URLs per domain, recall on the snapshot is 81.5\%, with a wide interval because only 106 domains remain.
+
+Recall also does not fall with time: the period from September to November, which contains the day of the snapshot, has a lower recall than the weeks after it. Recall on home pages is again lower than on other URLs in the two larger sets. With these data we cannot separate the age of the training corpus from the mix of pages in the feed.
+
+\begin{table*}[t]
+  \centering
+  \caption{Recall of the base model on recent phishing from one public feed. Benchmark domains are removed from every set. Capped: expected recall with at most three URLs per domain. The last two columns split all URLs into bare home pages and others.}
+  \label{tab:recent}
+  \footnotesize
+  \input{tables/new_recent}
+\end{table*}
+
+\subsection{RQ4: four attempts at repair}
+\label{sec:res-repair}
+Table~\ref{tab:repairs} and Fig.~\ref{fig:repairs} summarise the repairs. R1 is described in the text only, because it was measured against a reference with different hyperparameters.
+
+R1, which added sign-in pages at full weight, was rejected. On sign-in pages of the 1,000 highest-ranked domains, FPR fell from 80.6\% to 4.6\%. Test PR-AUC fell by 0.011, test recall by 3.8 points and recall on the October snapshot by 5.0 points, each beyond its limit. The loss was largest on phishing URLs that contain sign-in words (95.3\% to 87.0\%).
+
+R2 added sign-in pages at a weight of 0.15, chosen by cross-validation, and was accepted. On new sign-in pages, from domains not used before, FPR fell from 83.6\% (Wilson 95\% CI 79.7--86.9) to 19.4\% (15.8--23.6). Test PR-AUC fell by 0.006 and test recall by 1.6 points, within the limits. The cost falls on phishing that imitates sign-in pages, where recall fell from 95.8\% to 89.6\%.
+
+R3 came from a weakness of R2. The R2 model flags almost any link that carries a click identifier: 24 of 24 in a small probe of well-known pages, none of which it flags without the identifier. Deleting the identifiers repaired all 24. R3 was still rejected, because one phishing URL in the test set had been detected only through its identifier and the rule allowed no loss of recall.
+
+R4 added recent data and synthetic identifiers. Recall on recent phishing rose from 69.5\% (66.4--72.4) to 84.1\% (81.7--86.4), and FPR on links with query strings fell from 32.4\% to 11.3\%. It was rejected all the same, since three of nine conditions failed. FPR on sign-in pages rose from 19.4\% to 28.7\%, against a limit of 3 points. Test PR-AUC fell by 0.011, against a limit of 0.010, a margin too small to carry weight on its own. Adding an identifier still changed 6.7\% of decisions on legitimate links, against a limit of 5\%. Although no rule covered it, FPR on home pages also rose, from 0.8\% to 6.6\%. Training on the recent data alone produced the same gain and the same harm.
+
+\begin{table*}[t]
+  \centering
+  \caption{Base model and repairs on the same evaluation sets, threshold 0.5. PR-AUC and recall: benchmark test set. Recent recall: 927 OpenPhish URLs, 27 November to 13 December 2026. FPR: 397 sign-in pages, 487 links with query strings, and 487 home pages whose domains occur in no training data. Values are from models trained on the development set. --: not measured.}
+  \label{tab:repairs}
+  \footnotesize
+  \input{tables/new_repairs}
+\end{table*}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{repairs}
+  \caption{Where errors move. R2 repairs sign-in pages and leaves the rest nearly unchanged. R4 gains on recent phishing and query strings and loses on sign-in and home pages.}
+  \label{fig:repairs}
+\end{figure}
+
+\subsection{A check on the attributions}
+\label{sec:res-attribution}
+While preparing this article we compared our attributions with the SHAP library and found an error in our code. It sorted tree nodes by the negative of an unsigned integer depth, which placed the root first, so the root received a wrong expected value. The wrong value was added to the constant term and subtracted from the first split of each path. The sum still matched the model output to within $10^{-14}$, and the additivity test that the software ran on every request could not notice. The constant term was 6.05 where 0.34 is correct, and on 500 test URLs the highest-ranked feature was correct for only 2.4\%.
+
+After the correction, the attributions equal those of SHAP's path method on all 2,110 test URLs. They agree with TreeSHAP on the top feature for 83.4\% of URLs, and on the sign of the three largest contributions in 99.7\% of cases, while the top three features overlap by 71.3\% on average. No prediction was affected. Additivity only checks the sum. To know that the parts are right, they have to be compared with a reference implementation.
