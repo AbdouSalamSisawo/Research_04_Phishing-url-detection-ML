@@ -34,7 +34,7 @@ python scripts/check_latex.py && python scripts/check_latex.py supplement.tex
 cd docx && npm install && npm run build    # manuscript.docx and supplement.docx
 ```
 
-PDF from LaTeX: `cd paper && latexmk -pdf main.tex supplement.tex`. There is no LaTeX installation on the machine where the rewrite was done, so **the LaTeX version has passed the static checks but has not been compiled**. Overleaf works too: upload `main.tex`, `supplement.tex`, `references.bib`, the two IEEEtran files, `sections/`, `tables/` and `figures/`. The workflow `.github/workflows/paper.yml` compiles both documents when the branch is pushed.
+PDF from LaTeX: `cd paper && latexmk -pdf main.tex supplement.tex`. The workflow `.github/workflows/paper.yml` compiles both documents on every push and keeps the PDFs in the build artefact *manuscript*. Overleaf works too: upload `main.tex`, `supplement.tex`, `references.bib`, the two IEEEtran files, `sections/`, `tables/` and `figures/`.
 
 ## Where to edit
 
@@ -55,4 +55,4 @@ The files use the generic IEEEtran journal layout. IEEE Access has its own Word 
 - Write the author contributions and biographies, and confirm the acknowledgment on AI tools, in `sections/07_back_matter.tex`.
 - Add the ORCID in `main.tex`.
 - Choose the venue and its template. See `review/manuscript_strategy.md`.
-- Compile the LaTeX version and read the PDF once from start to end.
+- Read the compiled PDF once from start to end.

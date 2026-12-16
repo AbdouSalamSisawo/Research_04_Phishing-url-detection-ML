@@ -4,7 +4,7 @@
 
 ## Verdict
 
-The manuscript is complete as a draft and its numbers agree with the result files. It is not ready to submit: the LaTeX version has not been compiled, and the authors must settle the points under "Left for the authors".
+The manuscript is complete as a draft and its numbers agree with the result files. It is not ready to submit until the authors have settled the points under "Left for the authors".
 
 ## Checks
 
@@ -17,7 +17,7 @@ The manuscript is complete as a draft and its numbers agree with the result file
 | Figures, tables, cross-references | Static check passes for both documents |
 | Abstract | 250 words |
 | Word layout | Both files opened in Word, exported, and the pages viewed. 11 and 5 pages |
-| LaTeX compilation | **Not done.** No LaTeX installation on this machine |
+| LaTeX compilation | Both documents compile in GitHub Actions. The PDF pages have not been checked by eye |
 | Tests | Research repository 49 passed. Application backend 190 passed |
 | Original results | No CSV under `reports/` changed. `fig15` was regenerated after the explanation fix |
 
@@ -54,7 +54,7 @@ The manuscript is complete as a draft and its numbers agree with the result file
 
 ## Left for the authors
 
-- Compile `main.tex` and `supplement.tex` and read the PDF.
+- Read the compiled PDF from start to end.
 - Read the whole text critically. AI tools drafted it, and the authors answer for it.
 - Confirm or correct the AI statement in the acknowledgment.
 - Write the author contributions and biographies. Only the headings are there.
