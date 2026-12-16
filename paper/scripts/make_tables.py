@@ -318,7 +318,7 @@ def feature_list():
             lines.append(f"\\multicolumn{{4}}{{@{{}}l}}{{\\emph{{{tex(group.capitalize())}}}}} \\\\")
         lines.append(f"{i} & {code(r.feature)} & {tex(r.description)} & {uni.loc[r.feature, 'cliffs_delta']:+.2f} \\\\")
     lines += ["\\end{longtable}", ""]
-    (OUT / "tab_feature_list.tex").write_text("\n".join(lines), encoding="utf-8")
+    (OUT / "tab_feature_list.tex").write_text("\n".join(lines).replace("xn--", "xn-{}-"), encoding="utf-8")
     print("wrote paper/tables/tab_feature_list.tex")
 
 

@@ -3,9 +3,9 @@ name: manuscript
 on:
   push:
     branches: [main]
-    paths: ["paper/**", "reports/**", "docs/images/**", ".github/workflows/paper.yml"]
+    paths: ["paper/**", "reports/**", "docs/images/**", "supplementary/results/**", ".github/workflows/paper.yml"]
   pull_request:
-    paths: ["paper/**", "reports/**", "docs/images/**"]
+    paths: ["paper/**", "reports/**", "docs/images/**", "supplementary/results/**"]
   workflow_dispatch:
 
 jobs:
@@ -18,11 +18,14 @@ jobs:
           python-version: "3.12"
       - name: Tables are up to date with reports/tables
         run: |
-          pip install "pandas==2.3.3"
+          pip install "pandas==2.3.3" "matplotlib==3.10.8"
           python paper/scripts/make_tables.py
+          python paper/scripts/make_new_tables.py
           git diff --exit-code -- paper/tables
       - name: Static checks (references, citations, figures, environments)
-        run: python paper/scripts/check_latex.py
+        run: |
+          python paper/scripts/check_latex.py
+          python paper/scripts/check_latex.py supplement.tex
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
@@ -30,11 +33,13 @@ jobs:
         working-directory: paper/docx
         run: |
           npm ci
-          node build_docx.js
+          npm run build
       - name: Build PDF
         uses: xu-cheng/latex-action@v3
         with:
-          root_file: main.tex
+          root_file: |
+            main.tex
+            supplement.tex
           working_directory: paper
           latexmk_use_lualatex: false
       - uses: actions/upload-artifact@v4
@@ -43,3 +48,5 @@ jobs:
           path: |
             paper/main.pdf
             paper/manuscript.docx
+            paper/supplement.pdf
+            paper/supplement.docx

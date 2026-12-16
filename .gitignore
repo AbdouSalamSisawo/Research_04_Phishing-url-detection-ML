@@ -34,3 +34,7 @@ paper/main.pdf
 
 # Node dependencies of the docx builder (paper/docx)
 paper/docx/node_modules/
+
+# Local copy of the manuscript before the December 2026 rewrite (also in commit e4a2907)
+paper/backup_2026-12-16/
+paper/supplement.pdf

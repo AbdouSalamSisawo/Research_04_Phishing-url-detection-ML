@@ -1,8 +1,8 @@
 """Static checks for the manuscript, for machines without a TeX installation.
 
-    python paper/scripts/check_latex.py
+    python paper/scripts/check_latex.py [supplement.tex]
 
-Checks, across main.tex and every \\input'ed section: balanced braces and environments, every \\ref /
+Checks, across the root file (main.tex by default) and every \\input'ed section: balanced braces and environments, every \\ref /
 \\cref target defined by a \\label, every \\cite key present in references.bib, and every \\includegraphics
 and \\input file present. It does not replace a real build (the manuscript workflow runs latexmk).
 """
@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 PAPER = Path(__file__).resolve().parents[1]
-GRAPHICS = [PAPER / "../reports/figures", PAPER / "../docs/images"]
+ROOT = sys.argv[1] if len(sys.argv) > 1 else "main.tex"
+GRAPHICS = [PAPER / "figures", PAPER / "../reports/figures", PAPER / "../docs/images"]
 
 
 def strip_comments(tex: str) -> str:
@@ -36,7 +37,12 @@ def collect(path: Path, seen: list[Path]) -> str:
 
 errors: list[str] = []
 files: list[Path] = []
-tex = collect(PAPER / "main.tex", files)
+tex = collect(PAPER / ROOT, files)
+for marker in set(re.findall(r"@@\w*@@|TODO|\?\?", tex)):
+    errors.append(f"unfinished text: {marker}")
+for f in ("IEEEtran.cls", "IEEEtran.bst"):
+    if not (PAPER / f).exists():
+        errors.append(f"missing {f}")
 
 for f in files:
     body = strip_comments(f.read_text(encoding="utf-8")).replace("\\{", "").replace("\\}", "")
@@ -58,10 +64,15 @@ for refs in re.findall(r"\\(?:ref|cref|Cref|autoref|eqref)\{([^}]+)\}", tex):
             errors.append(f"undefined reference: {r.strip()}")
 
 bib = (PAPER / "references.bib").read_text(encoding="utf-8")
-keys = set(re.findall(r"@\w+\{([^,]+),", bib))
+keys = set(re.findall(r"@(?!IEEEtranBSTCTL)\w+\{([^,]+),", bib))
 cited = set()
 for group in re.findall(r"\\cite[tp]?\*?(?:\[[^\]]*\])*\{([^}]+)\}", tex):
     cited.update(k.strip() for k in group.split(","))
+for k in sorted(keys - cited) if ROOT == "main.tex" else []:
+    errors.append(f"never cited: {k}")
+for lab in labels:
+    if lab.startswith(("tab:", "fig:")) and not re.search(r"\\ref\{" + re.escape(lab) + r"\}", tex) and ROOT == "main.tex":
+        errors.append(f"float never mentioned in the text: {lab}")
 for k in sorted(cited - keys):
     errors.append(f"citation key not in references.bib: {k}")
 

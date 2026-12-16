@@ -3,7 +3,7 @@
   "private": true,
   "description": "Builds paper/manuscript.docx from the LaTeX sections, generated tables, figures and references.bib",
   "scripts": {
-    "build": "node build_docx.js"
+    "build": "node build_docx.js && node build_docx.js supplement.tex"
   },
   "dependencies": {
     "docx": "^9.5.0"

@@ -1,13 +1,15 @@
 /*
- * Build paper/manuscript.docx from the manuscript sources.
+ * Build the Word versions of the manuscript from the LaTeX sources.
  *
  *   cd paper/docx && npm install && npm run build
  *
- * Reads paper/main.tex (title, author, section order), paper/sections/*.tex, the generated tables in
- * paper/tables/, the figures in reports/figures/ and docs/images/, and paper/references.bib. It
- * converts the small LaTeX subset the manuscript uses (sections, run-in paragraphs, lists, figures,
- * tables, equations, \cite / \cref, inline maths) into Word, numbering sections, figures, tables,
- * equations and citations the same way. Unknown commands are reported on stderr, never silently lost.
+ * main.tex       -> manuscript.docx   (IEEE journal layout: US Letter, two columns)
+ * supplement.tex -> supplement.docx   (one column)
+ *
+ * Both read the same sections, generated tables, figures and references.bib as the LaTeX build, so the
+ * content is identical. The script converts the small LaTeX subset the manuscript uses and numbers
+ * sections, figures, tables, equations and citations the way IEEEtran does. Starred floats (figure*,
+ * table*) become full-width blocks. Anything it cannot convert is reported and fails the build.
  */
 "use strict";
 const fs = require("fs");
@@ -16,14 +18,19 @@ const D = require("docx");
 
 const PAPER = path.resolve(__dirname, "..");
 const REPO = path.resolve(PAPER, "..");
-const OUT = path.join(PAPER, "manuscript.docx");
-const GRAPHICS = [path.join(REPO, "reports", "figures"), path.join(REPO, "docs", "images")];
+const ROOT = process.argv[2] || "main.tex";
+const SUPP = ROOT.startsWith("supplement");
+const OUT = path.join(PAPER, SUPP ? "supplement.docx" : "manuscript.docx");
+const GRAPHICS = [path.join(PAPER, "figures"), path.join(REPO, "reports", "figures"), path.join(REPO, "docs", "images")];
 
-// Page: A4, 2.54 cm margins.
-const PAGE_W = 11906, MARGIN = 1440, CONTENT_W = PAGE_W - 2 * MARGIN; // DXA
-const CONTENT_PX = (CONTENT_W / 1440) * 96;
-const FONT = "Times New Roman", MONO = "Consolas";
-const BODY = 22, SMALL = 18, CAPTION = 20; // half-points
+// Page: US Letter. The manuscript has two columns, the supplement one.
+const PAGE_W = 12240, PAGE_H = 15840, MARGIN = SUPP ? 1440 : 900, GAP = 240; // DXA
+const PAGE_CONTENT_W = PAGE_W - 2 * MARGIN;
+const COLUMN_W = SUPP ? PAGE_CONTENT_W : (PAGE_CONTENT_W - GAP) / 2;
+let CONTENT_W = COLUMN_W; // width available to the block being rendered; full page inside starred floats
+const contentPx = () => (CONTENT_W / 1440) * 96;
+const FONT = "Times New Roman", MONO = "Courier New";
+const BODY = 20, SMALL = 16, CAPTION = 16; // half-points
 
 const warnings = new Set();
 const warn = (msg) => warnings.add(msg);
@@ -137,23 +144,28 @@ function citeName(entry) {
 
 function formatReference(entry) {
   const f = entry.fields;
-  const authors = authorList(f.author || "Anonymous").map((a) => (a.corp ? a.last : `${a.last}, ${a.initials}`));
-  const who = authors.length > 1 ? authors.slice(0, -1).join(", ") + ", & " + authors[authors.length - 1] : authors[0];
-  const runs = [{ text: `${who} ${f.year ? `(${f.year})` : "(n.d.)"}. ${cleanBib(f.title || "").replace(/([^?!.])$/, "$1.")} ` }];
-  const venue = f.journal || f.booktitle || (f.publisher && entry.type === "book" ? null : null);
-  if (venue) {
-    runs.push({ text: cleanBib(venue), i: true });
-    let tail = "";
-    if (f.volume) tail += `, ${cleanBib(f.volume)}`;
-    if (f.number) tail += `(${cleanBib(f.number)})`;
-    if (f.pages) tail += `, ${cleanBib(f.pages)}`;
-    runs.push({ text: tail + ". " });
+  const people = authorList(f.author || "Anonymous").map((a) => (a.corp ? a.last : `${a.initials} ${a.last}`));
+  const who = people.length > 6 ? `${people[0]} et al.`
+    : people.length > 2 ? `${people.slice(0, -1).join(", ")}, and ${people[people.length - 1]}` : people.join(" and ");
+  const title = cleanBib(f.title || "");
+  const runs = [{ text: `${who}, ` }];
+  const tail = [];
+  if (entry.type === "book") {
+    runs.push({ text: title, i: true });
+    tail.push(`${f.address ? `. ${cleanBib(f.address)}: ` : ". "}${cleanBib(f.publisher)}`);
+  } else {
+    runs.push({ text: `“${title}${/[?!.]$/.test(title) ? "" : ","}” ` });
+    if (f.booktitle) runs.push({ text: "in " });
+    const venue = f.journal || f.booktitle;
+    if (venue) runs.push({ text: cleanBib(venue), i: true });
+    if (f.howpublished) tail.push(cleanBib(f.howpublished));
+    if (f.volume) tail.push(`${venue ? ", " : ""}vol. ${cleanBib(f.volume)}`);
+    if (f.number) tail.push(`, no. ${cleanBib(f.number)}`);
+    if (f.pages) tail.push(`, ${/\D/.test(cleanBib(f.pages).replace(/^e/, "")) ? "pp." : "p."} ${cleanBib(f.pages)}`);
   }
-  if (entry.type === "book" && f.publisher) runs.push({ text: `${cleanBib(f.publisher)}. ` });
-  if (f.eprint) runs.push({ text: `arXiv:${cleanBib(f.eprint)}. ` });
-  if (f.howpublished) runs.push({ text: `${cleanBib(f.howpublished)}. ` });
-  if (f.note) runs.push({ text: `${cleanBib(f.note)}. ` });
-  if (f.doi) runs.push({ text: `https://doi.org/${cleanBib(f.doi)}`, link: `https://doi.org/${cleanBib(f.doi)}` });
+  if (f.year) tail.push(`${f.journal || f.booktitle || f.howpublished || entry.type === "book" ? ", " : ""}${f.year}`);
+  if (f.note) tail.push(`, ${cleanBib(f.note)}`);
+  runs.push({ text: tail.join("") + "." });
   return runs;
 }
 
@@ -165,8 +177,12 @@ const labels = {}; // label -> {type, num}
 const citeOrder = []; // keys in order of first citation
 let ctx; // counters
 
-const NAMES = { section: ["Section", "Sections"], appendix: ["Appendix", "Appendices"], figure: ["Figure", "Figures"],
-  table: ["Table", "Tables"], equation: ["Equation", "Equations"] };
+const NAMES = { section: ["Section", "Sections"], appendix: ["Appendix", "Appendices"], figure: ["Fig.", "Figs."],
+  table: ["Table", "Tables"], equation: ["", ""] };
+const roman = (n) => [[10, "X"], [9, "IX"], [5, "V"], [4, "IV"], [1, "I"]]
+  .reduce((o, [v, t]) => { while (n >= v) { o += t; n -= v; } return o; }, "");
+const tableNumber = (n) => (SUPP ? `S-${roman(n)}` : roman(n));
+const figureNumber = (n) => (SUPP ? `S${n}` : String(n));
 
 function citeNumber(key) {
   if (!bib[key]) { warn(`unknown citation key ${key}`); return "?"; }
@@ -180,10 +196,10 @@ function citeBrackets(keys) {
   for (let k = 0; k < nums.length; k++) {
     let j = k;
     while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
-    parts.push(j - k >= 2 ? `${nums[k]}–${nums[j]}` : nums.slice(k, j + 1).join(", "));
+    parts.push(j - k >= 2 ? `[${nums[k]}]–[${nums[j]}]` : nums.slice(k, j + 1).map((n) => `[${n}]`).join(", "));
     k = j;
   }
-  return `[${parts.join(", ")}]`;
+  return parts.join(", ");
 }
 
 function crefText(keys) {
@@ -223,6 +239,8 @@ function inline(src, st = {}) {
     const c = src[i];
     if (c === "\\") {
       const m = /^\\([A-Za-z]+)\*?/.exec(src.slice(i));
+      const acc = /^\\(['"`^~])\{?([A-Za-z])\}?/.exec(src.slice(i));
+      if (acc) { buf += cleanBib(acc[0]); i += acc[0].length; continue; }
       if (!m) { buf += TEXT_SYMBOLS[src[i + 1]] ?? src[i + 1]; i += 2; continue; }
       const name = m[1];
       i += m[0].length;
@@ -244,6 +262,8 @@ function inline(src, st = {}) {
         case "eqref": { const k = arg(); buf += labels[k] ? `(${labels[k].num})` : "(??)"; break; }
         case "label": arg(); break;
         case "S": buf += "§"; break;
+        case "IEEEPARstart": buf += arg() + arg(); break;
+        case "bstctlcite": arg(); break;
         case "ldots": case "dots": buf += "…"; break;
         case "checkmark": buf += "✓"; break;
         case "textasciitilde": buf += "~"; if (src.startsWith("{}", i)) i += 2; break;
@@ -279,7 +299,7 @@ function inline(src, st = {}) {
 // ------------------------------------------------------------------------------------------------
 // Maths -> runs (Unicode, italic Latin letters, sub/superscripts)
 // ------------------------------------------------------------------------------------------------
-const MATH_SYMBOLS = { sigma: "σ", delta: "δ", phi: "φ", rho: "ρ", ell: "ℓ", sum: "∑",
+const MATH_SYMBOLS = { sigma: "σ", delta: "δ", phi: "φ", Delta: "Δ", rho: "ρ", ell: "ℓ", sum: "∑",
   times: "×", pm: "±", le: "≤", leq: "≤", ge: "≥", geq: "≥", to: "→", in: "∈",
   dots: "…", ldots: "…", cdots: "⋯", star: "⋆", approx: "≈", neq: "≠", cdot: "·",
   infty: "∞", alpha: "α", beta: "β", lambda: "λ", mu: "μ", mid: "|", quad: " ",
@@ -421,11 +441,11 @@ function buildTable(spec, rows, headerRows) {
     rows.forEach((r, ri) => {
       if (r.cells[k] && r.cells[k].span === 1) {
         m = Math.max(m, len(runsOf[ri][k]));
-        wmin = Math.max(wmin, longestWord(runsOf[ri][k]) * (ri < headerRows ? 125 : 100));
+        wmin = Math.max(wmin, longestWord(runsOf[ri][k]) * (ri < headerRows ? 100 : 86));
       }
     });
-    minimum.push(col.fixed ? col.fixed * 567 : Math.max(480, wmin + 180));
-    natural.push(col.fixed ? col.fixed * 567 : Math.max(Math.min(m, 42) * 95 + 220, wmin + 180));
+    minimum.push(col.fixed ? col.fixed * 567 : Math.max(SUPP ? 480 : 300, wmin + (SUPP ? 220 : 90)));
+    natural.push(col.fixed ? col.fixed * 567 : Math.max(minimum[k], Math.min(m, 42) * 84 + 120, wmin + (SUPP ? 240 : 110)));
   });
   const sum = (xs) => xs.reduce((a, b) => a + b, 0);
   const total = Math.min(CONTENT_W, sum(natural));
@@ -452,7 +472,7 @@ function buildTable(spec, rows, headerRows) {
       const runs = isHeader ? runsOf[ri][ci].map((x) => ({ ...x, b: true })) : runsOf[ri][ci];
       return new D.TableCell({
         width: { size: w, type: D.WidthType.DXA }, columnSpan: c.span > 1 ? c.span : undefined,
-        margins: { top: 30, bottom: 30, left: 70, right: 70 }, verticalAlign: D.VerticalAlign.CENTER,
+        margins: { top: 30, bottom: 30, left: SUPP ? 70 : 40, right: SUPP ? 70 : 40 }, verticalAlign: D.VerticalAlign.CENTER,
         borders: { left: NONE, right: NONE,
           top: ri === 0 ? rule(10) : r.ruleAbove ? rule(4) : NONE,
           bottom: ri === headerRows - 1 ? rule(6) : ri === rows.length - 1 ? rule(10) : NONE },
@@ -492,12 +512,13 @@ function tableFromSource(src) {
   return { caption, labels: labs, rows, spec, headerRows: 1 };
 }
 
-const captionPara = (kind, num, capSrc, keepNext) => new D.Paragraph({
-  alignment: D.AlignmentType.LEFT, keepNext, keepLines: true,
-  spacing: { before: kind === "Table" ? 240 : 80, after: kind === "Table" ? 80 : 240 },
-  children: [new D.TextRun({ text: `${kind} ${num}. `, bold: true, size: CAPTION }),
-    ...textRuns(trimRuns(inline(capSrc)), CAPTION)],
-});
+const captionPara = (kind, num, capSrc, keepNext) => (kind === "Table"
+  ? [new D.Paragraph({ alignment: D.AlignmentType.CENTER, keepNext: true, keepLines: true, spacing: { before: 200, after: 0 },
+      children: [new D.TextRun({ text: `TABLE ${num}`, size: CAPTION })] }),
+    new D.Paragraph({ alignment: D.AlignmentType.CENTER, keepNext: true, keepLines: true, spacing: { before: 0, after: 80 },
+      children: textRuns(trimRuns(inline(capSrc)), CAPTION) })]
+  : [new D.Paragraph({ alignment: D.AlignmentType.JUSTIFIED, keepNext, keepLines: true, spacing: { before: 60, after: 200 },
+      children: [new D.TextRun({ text: `Fig. ${num}. `, size: CAPTION }), ...textRuns(trimRuns(inline(capSrc)), CAPTION)] })]);
 
 // ------------------------------------------------------------------------------------------------
 // Figures
@@ -529,10 +550,10 @@ const numbering = []; // list numbering configs created while rendering
 function headingNumber(level) {
   if (level === 1) {
     ctx.sec++; ctx.sub = 0;
-    return ctx.appendix ? String.fromCharCode(64 + ctx.sec) : String(ctx.sec);
+    return (SUPP ? "S-" : "") + roman(ctx.sec);
   }
   ctx.sub++;
-  return `${ctx.appendix ? String.fromCharCode(64 + ctx.sec) : ctx.sec}.${ctx.sub}`;
+  return `${SUPP ? "S-" : ""}${roman(ctx.sec)}-${String.fromCharCode(64 + ctx.sub)}`;
 }
 
 function walk(text, out) {
@@ -554,7 +575,8 @@ function walk(text, out) {
         const num = h[2] ? null : headingNumber(level);
         labs.forEach((l) => (labels[l] = { type: ctx.appendix && level === 1 ? "appendix" : "section", num }));
         if (out) out.push(new D.Paragraph({ heading: level === 1 ? D.HeadingLevel.HEADING_1 : D.HeadingLevel.HEADING_2,
-          children: textRuns(trimRuns([...(num ? [{ text: `${num} ` }] : []), ...inline(title)]), level === 1 ? 28 : 24) }));
+          alignment: level === 1 ? D.AlignmentType.CENTER : D.AlignmentType.LEFT,
+          children: textRuns(trimRuns([...(num ? [{ text: level === 1 ? `${num}. ` : `${num.split("-").pop()}. ` }] : []), ...inline(title)]), BODY) }));
         b = rest.trim();
         continue;
       }
@@ -581,17 +603,17 @@ function renderParagraph(src, out) {
     runIn = title; t = t.slice(n).trimStart();
   }
   if (!out) return;
-  const runs = [...(runIn ? [...inline(runIn, { b: true }), { text: " " }] : []), ...inline(t)];
-  out.push(para(runs, { spacing: { after: 120 } }));
+  const runs = [...(runIn ? [...inline(runIn, { i: true }), { text: " " }] : []), ...inline(t)];
+  out.push(para(runs, { indent: { firstLine: 200 }, spacing: { after: 0 } }));
 }
 
 function renderTableFile(rel, out) {
   const src = fs.readFileSync(path.join(PAPER, rel.endsWith(".tex") ? rel : `${rel}.tex`), "utf8");
   const t = tableFromSource(src);
   if (t.caption !== null) { // longtable carries its own caption
-    const num = ++ctx.tab;
-    t.labels.forEach((l) => (labels[l] = { type: "table", num: String(num) }));
-    if (out) { out.push(captionPara("Table", num, t.caption, true)); out.push(buildTable(t.spec, t.rows, t.headerRows)); }
+    const num = tableNumber(++ctx.tab);
+    t.labels.forEach((l) => (labels[l] = { type: "table", num }));
+    if (out) { out.push(...captionPara("Table", num, t.caption, true)); out.push(buildTable(t.spec, t.rows, t.headerRows)); }
     return;
   }
   if (out) out.push(buildTable(t.spec, t.rows, t.headerRows));
@@ -600,8 +622,28 @@ function renderTableFile(rel, out) {
 function renderEnv(env, out) {
   const { name } = env;
   if (name === "abstract") {
-    if (out) out.push(new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, children: [new D.TextRun({ text: "Abstract", size: 28 })] }));
-    return walk(env.body, out);
+    if (out) out.push(para([{ text: "Abstract", i: true, b: true }, { text: "—", b: true }, ...trimRuns(inline(stripComments(env.body).trim(), { b: true }))],
+      { size: 18, indent: { firstLine: 200 }, spacing: { after: 100 } }));
+    return;
+  }
+  if (name === "IEEEkeywords") {
+    if (out) out.push(para([{ text: "Index Terms", i: true, b: true }, { text: "—", b: true }, ...trimRuns(inline(stripComments(env.body).trim(), { b: true }))],
+      { size: 18, indent: { firstLine: 200 }, spacing: { after: 160 } }));
+    return;
+  }
+  if (name === "IEEEbiographynophoto") {
+    const { reqs, rest } = envArgs(env.body, 0, 1);
+    if (out) out.push(para([...inline(reqs[0], { b: true }), { text: " " }, ...inline(stripComments(rest).trim())], { size: SMALL, spacing: { before: 160, after: 0 } }));
+    return;
+  }
+  if (name === "figure*" || name === "table*") {
+    if (!out || SUPP) return renderFloat({ ...env, name: name.slice(0, -1) }, out);
+    const wide = [];
+    CONTENT_W = PAGE_CONTENT_W;
+    renderFloat({ ...env, name: name.slice(0, -1) }, wide);
+    CONTENT_W = COLUMN_W;
+    out.push({ wide });
+    return;
   }
   if (name === "itemize" || name === "enumerate" || name === "description") return renderList(env, out);
   if (name === "equation") {
@@ -652,15 +694,17 @@ function renderFloat(env, out) {
   const ci = body.indexOf("\\caption");
   const [caption] = readGroup(body, skipSpace(body, ci + 8));
   const labs = [...body.matchAll(/\\label\{([^}]+)\}/g)].map((m) => m[1]);
-  const num = isFig ? ++ctx.fig : ++ctx.tab;
-  labs.forEach((l) => (labels[l] = { type: isFig ? "figure" : "table", num: String(num) }));
+  const num = isFig ? figureNumber(++ctx.fig) : tableNumber(++ctx.tab);
+  labs.forEach((l) => (labels[l] = { type: isFig ? "figure" : "table", num }));
   if (!out) return;
 
   if (!isFig) {
-    out.push(captionPara("Table", num, caption, true));
+    out.push(...captionPara("Table", num, caption, true));
     const inp = /\\input\{(tables\/[^}]+)\}/.exec(body);
     const t = tableFromSource(inp ? fs.readFileSync(path.join(PAPER, `${inp[1]}.tex`), "utf8") : body);
     out.push(buildTable(t.spec, t.rows, t.headerRows));
+    const after = /\\par\\smallskip\s*([\s\S]*)$/.exec(stripComments(body).trim()); // table note
+    out.push(para(after ? inline(after[1]) : [], { size: SMALL, spacing: { before: 40, after: 160 } }));
     return;
   }
 
@@ -671,7 +715,7 @@ function renderFloat(env, out) {
   if (!minipages.length) {
     for (const g of graphicsIn(body)) {
       out.push(new D.Paragraph({ alignment: D.AlignmentType.CENTER, keepNext: true, spacing: { before: 120, after: 60 },
-        children: [imageRun(g.name, g.frac * CONTENT_PX)] }));
+        children: [imageRun(g.name, g.frac * contentPx())] }));
     }
   } else {
     const cells = [], widths = [];
@@ -686,7 +730,7 @@ function renderFloat(env, out) {
       widths.push(w);
       cells.push({ w, children: [
         ...gs.map((g) => new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { before: 0, after: 40 },
-          children: [imageRun(g.name, g.frac * frac * CONTENT_PX - 8)] })),
+          children: [imageRun(g.name, g.frac * frac * contentPx() - 8)] })),
         ...(sub ? [new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: 0 },
           children: textRuns(trimRuns(inline(sub[1])), SMALL) })] : []),
       ] });
@@ -711,13 +755,13 @@ function renderFloat(env, out) {
       out.push(buildTable(t.spec, t.rows, t.headerRows));
     }
   }
-  out.push(captionPara("Figure", num, caption, false));
+  out.push(...captionPara("Figure", num, caption, false));
 }
 
 // ------------------------------------------------------------------------------------------------
 // Document assembly
 // ------------------------------------------------------------------------------------------------
-const mainTex = stripComments(fs.readFileSync(path.join(PAPER, "main.tex"), "utf8"));
+const mainTex = stripComments(fs.readFileSync(path.join(PAPER, ROOT), "utf8"));
 const docStart = mainTex.indexOf("\\begin{document}");
 const sequence = [...mainTex.slice(docStart).matchAll(/\\input\{(sections\/[^}]+)\}|\\bibliography\{|\\appendix/g)]
   .map((m) => (m[1] ? { file: m[1] } : m[0].startsWith("\\bib") ? { bib: true } : { appendix: true }));
@@ -738,25 +782,46 @@ run(null); // pass 1: numbers for sections, figures, tables, equations
 const body = [];
 const bibIndex = run(body); // pass 2: render; citations are numbered in order of first appearance
 
-const references = [new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, children: [new D.TextRun({ text: "References", size: 28 })] }),
-  ...citeOrder.map((k, n) => new D.Paragraph({ indent: { left: 567, hanging: 567 }, spacing: { after: 80 },
-    children: [new D.TextRun({ text: `[${n + 1}]\t`, size: SMALL + 2 }), ...textRuns(formatReference(bib[k]), SMALL + 2)],
-    tabStops: [{ type: D.TabStopType.LEFT, position: 567 }] }))];
-body.splice(bibIndex < 0 ? body.length : bibIndex, 0, ...references);
-for (const k of Object.keys(bib)) if (!citeOrder.includes(k)) warn(`bibliography entry never cited: ${k}`);
+const references = [new D.Paragraph({ heading: D.HeadingLevel.HEADING_1, children: [new D.TextRun({ text: "References", size: BODY })], alignment: D.AlignmentType.CENTER }),
+  ...citeOrder.map((k, n) => new D.Paragraph({ indent: { left: 360, hanging: 360 }, spacing: { after: 20 }, alignment: D.AlignmentType.JUSTIFIED,
+    children: [new D.TextRun({ text: `[${n + 1}]\t`, size: SMALL }), ...textRuns(formatReference(bib[k]), SMALL)],
+    tabStops: [{ type: D.TabStopType.LEFT, position: 360 }] }))];
+if (bibIndex >= 0 && citeOrder.length) body.splice(bibIndex, 0, ...references);
+for (const k of Object.keys(bib)) if (!SUPP && bib[k].type !== "ieeetranbstctl" && !citeOrder.includes(k)) warn(`bibliography entry never cited: ${k}`);
 
 // Title block from main.tex
 const titleSrc = readGroup(mainTex, mainTex.indexOf("{", mainTex.indexOf("\\title")))[0];
 const authorSrc = readGroup(mainTex, mainTex.indexOf("{", mainTex.indexOf("\\author")))[0];
-const [names, affiliation = ""] = authorSrc.split(/\\\\(?:\[[^\]]*\])?/);
+const grab = (cmd, src) => { const out = []; let i = 0;
+  while ((i = src.indexOf(cmd, i)) >= 0) { const [a, n] = readGroup(src, i + cmd.length); out.push(a.trim()); i = n; } return out; };
+const thanks = grab("\\thanks", authorSrc);
+const names = authorSrc.replace(/%?\s*\\thanks[\s\S]*$/, "");
+const centred = (src, size, after) => new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after },
+  children: textRuns(trimRuns(inline(src)), size) });
 const titleBlock = [
   new D.Paragraph({ heading: D.HeadingLevel.TITLE, alignment: D.AlignmentType.CENTER,
-    children: textRuns(trimRuns(inline(titleSrc.replace(/\\\\/g, " "))), 34) }),
-  new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: 40 },
-    children: textRuns(trimRuns(inline(names.replace(/\s*\\and\s*/g, ", "))), 24) }),
-  new D.Paragraph({ alignment: D.AlignmentType.CENTER, spacing: { after: 360 },
-    children: textRuns(trimRuns(inline(affiliation)).map((r) => ({ ...r, i: true })), BODY) }),
+    children: textRuns(trimRuns(inline(titleSrc.replace(/\\\\/g, " "))), SUPP ? 32 : 44) }),
+  centred(names, 22, 120),
+  ...thanks.map((t, k) => new D.Paragraph({ alignment: D.AlignmentType.JUSTIFIED, spacing: { after: k === thanks.length - 1 ? 240 : 20 },
+    indent: { firstLine: 200 }, children: textRuns(trimRuns(inline(t)), SMALL) })),
 ];
+
+// Split the body at full-width floats: Word needs a continuous section for each change of column count.
+const sectionOf = (children, columns, first) => ({
+  properties: { type: first ? D.SectionType.NEXT_PAGE : D.SectionType.CONTINUOUS,
+    page: { size: { width: PAGE_W, height: PAGE_H }, margin: { top: SUPP ? 1440 : 1080, bottom: SUPP ? 1440 : 1080, left: MARGIN, right: MARGIN } },
+    column: { count: columns, space: GAP } },
+  footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER,
+    children: [new D.TextRun({ children: [D.PageNumber.CURRENT], size: SMALL })] })] }) },
+  children,
+});
+const blocks = [sectionOf(titleBlock, 1, true)];
+let run2 = [];
+const flushCols = () => { if (run2.length) blocks.push(sectionOf(run2, SUPP ? 1 : 2)); run2 = []; };
+for (const b of body) {
+  if (b.wide) { flushCols(); blocks.push(sectionOf(b.wide, 1)); } else run2.push(b);
+}
+flushCols();
 
 const doc = new D.Document({
   creator: "Phishing-url-detection-ML",
@@ -764,12 +829,12 @@ const doc = new D.Document({
   description: "Manuscript generated from paper/ by paper/docx/build_docx.js",
   styles: {
     default: {
-      document: { run: { font: FONT, size: BODY }, paragraph: { spacing: { after: 120, line: 276 } } },
-      title: { run: { font: FONT, size: 34, bold: true }, paragraph: { spacing: { before: 0, after: 240 }, keepNext: true } },
-      heading1: { run: { font: FONT, size: 28, bold: true, color: "000000" },
-        paragraph: { spacing: { before: 360, after: 120 }, keepNext: true, keepLines: true } },
-      heading2: { run: { font: FONT, size: 24, bold: true, color: "000000" },
-        paragraph: { spacing: { before: 240, after: 100 }, keepNext: true, keepLines: true } },
+      document: { run: { font: FONT, size: BODY }, paragraph: { spacing: { after: 0, line: SUPP ? 264 : 240 } } },
+      title: { run: { font: FONT, size: 44, bold: false }, paragraph: { spacing: { before: 0, after: 200 }, keepNext: true } },
+      heading1: { run: { font: FONT, size: BODY, smallCaps: true, color: "000000" },
+        paragraph: { spacing: { before: 200, after: 80 }, keepNext: true, keepLines: true } },
+      heading2: { run: { font: FONT, size: BODY, italics: true, color: "000000" },
+        paragraph: { spacing: { before: 140, after: 60 }, keepNext: true, keepLines: true } },
     },
   },
   numbering: { config: [
@@ -777,13 +842,7 @@ const doc = new D.Document({
       style: { paragraph: { indent: { left: 567, hanging: 283 } } } }] },
     ...numbering,
   ] },
-  sections: [{
-    properties: { page: { size: { width: PAGE_W, height: 16838 },
-      margin: { top: MARGIN, bottom: MARGIN, left: MARGIN, right: MARGIN } } },
-    footers: { default: new D.Footer({ children: [new D.Paragraph({ alignment: D.AlignmentType.CENTER,
-      children: [new D.TextRun({ children: [D.PageNumber.CURRENT], size: SMALL })] })] }) },
-    children: [...titleBlock, ...body],
-  }],
+  sections: blocks,
 });
 
 D.Packer.toBuffer(doc).then((buf) => {
